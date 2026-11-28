@@ -5001,6 +5001,44 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-cross-park-runtime-rebind-dd7147a8-20261129",
+      "reviewed_at": "2026-11-29T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_RESTORE_MASTER_AUTONOMOUS_PRODUCT_MANDATE_3_0",
+      "reason": "The Telegram cross-park repair changes only the already reviewed bot action ingress source bytes while preserving the existing Fleet provider boundary, fail-closed authority checks, lifecycle, ownership, credentials and public contracts. This append-only rebind records the exact current source bytes after the bounded repair; it does not add executable surfaces or alter the reviewed denominator.",
+      "predecessor": {
+        "tracked_executable_surfaces": 2904,
+        "tracked_inventory_sha256": "e4588ef4a6a8c0bcf731b73fb32f9a9e2c2770cc28d5490d6de998bfd028538b",
+        "coverage_sha256": "d9dc27fede41896b33f1caf5512bcbabc2069273983fcb550c011fb988ca7d68"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2904,
+        "tracked_inventory_sha256": "e4588ef4a6a8c0bcf731b73fb32f9a9e2c2770cc28d5490d6de998bfd028538b",
+        "coverage_sha256": "d9dc27fede41896b33f1caf5512bcbabc2069273983fcb550c011fb988ca7d68"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "ecd174b58d207ab8556a3e2220162fbe7228b7d5d420acfc5074f01c02f2e1e4",
+          "current_source_sha256": "1ca4ebebf614984c57c07f5918eb0b9987d7a5f0c159869ccf84d5fcbdf93910",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The bounded Telegram cross-park repair resolves the selected park through existing normalized Fleet identity capabilities and preserves fail-closed ambiguity handling. It does not change provider ownership, credential reads, runtime lifecycle, public contracts or mutation authority; this records only the exact reviewed source-byte rebind."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
