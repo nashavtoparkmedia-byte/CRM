@@ -896,6 +896,16 @@ pair (`externalDriverProfileId` + `externalParkId`); anything else is
 `DRIVER_PROFILE_UNVERIFIED`. Authority refusals reach the operator as fixed
 codes (`PERSON_CONFIRMATION_REQUIRED` and the `TELEGRAM_*` family).
 
+For ordinary Telegram driver actions after the initial link, the original
+`DriverTelegram` authority is retained while the selected park profile is
+resolved through Fleet's normalized licence (`externalPersonKey` with the
+`vu:` prefix). The selected row must be unique, non-dismissed, have its own
+`externalDriverProfileId`, and pass provider membership; the proof is
+revalidated immediately before any provider mutation. A different phone on a
+park-specific profile does not by itself reject the action. Missing or
+conflicting Contact evidence remains fail-closed for ambiguous identity, while
+Cash and referral operations keep their stricter confirmed-Contact authority.
+
 **F-07 MAX inbound**
 `max-web-scraper/transport/TransportInterceptor.js` (WS frame) → `handleIncoming`
 (`max-web-scraper/index.js`) → `MessageSync.isDuplicate` →

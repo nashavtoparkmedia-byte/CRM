@@ -436,6 +436,7 @@ const BOT_DRIVER_SELECT = {
     externalPersonKey: true,
     contactId: true,
     personResolutionStatus: true,
+    dismissedAt: true,
 } as const
 
 type BotDriverRow = {
@@ -448,6 +449,7 @@ type BotDriverRow = {
     externalPersonKey: string | null
     contactId: string | null
     personResolutionStatus: string | null
+    dismissedAt: Date | null
 }
 
 /**
@@ -460,15 +462,29 @@ const CROSS_PARK_PROOF_TTL_MS = 12_000
 /** A real Yandex contractor profile id, the only form the Fleet API and the scraper act on. */
 const YANDEX_PROFILE_ID = /^[a-f0-9]{24,}$/
 
+/** Fleet must have either operator confirmation or a unique normalized-VU cluster. */
+function crossParkResolutionProven(status: string | null): boolean {
+    return status === 'operator_confirmed' || status === 'vu_clustered'
+}
+
 /** What an action acting in another park of the same person was authorized with. */
 type CrossParkProof = {
     anchorDriverId: string
     actingDriverId: string
     profileId: string
     parkId: string
+    /** The phone of the selected park's own profile, not the Telegram anchor. */
     phone: string
     clusterKey: string
     provenAt: number
+}
+
+type CrossParkCandidate = {
+    driver: BotDriverRow
+    profileId: string
+    parkId: string
+    phone: string
+    clusterKey: string
 }
 
 /**
@@ -500,11 +516,11 @@ async function botActingDriver(
  *
  * Every part must hold now:
  * - the bot authority proves the Telegram link still names the link row;
- * - the link row has a licence key and an exact Russian phone, and the fleet
- *   reconciler marks no person conflict on it;
- * - in the selected park exactly one non-dismissed row shares the licence or
- *   the number, and that row shares both, has no person conflict and has a
- *   real Yandex profile id of its own;
+ * - the link row has a normalized licence cluster and the fleet reconciler
+ *   marks no person conflict on it;
+ * - in the selected park exactly one non-dismissed row shares that cluster,
+ *   has no person conflict, a valid Yandex profile id and its own provider
+ *   phone;
  * - no Contact contradicts the two rows being one person. A Contact that is
  *   simply missing never blocks;
  * - when asked, Yandex lists that very profile with that number in that park.
@@ -521,49 +537,22 @@ async function proveCrossParkDriver(
     parkId: string,
     askYandex: boolean,
 ): Promise<{ driver: BotDriverRow; crossPark: CrossParkProof } | null> {
-    const clusterKey = anchor.externalPersonKey?.trim() || ''
-    const phone = exactRussianPhone(anchor.phone)
-    if (!clusterKey.startsWith('vu:') || !phone || anchor.personResolutionStatus === 'conflict') return null
+    const candidate = await findCrossParkCandidate(payload, anchorDriverId, telegramId, anchor, parkId)
+    if (!candidate) return null
     try {
-        const authority = await resolveCurrentBotDriverAuthority(payload, { driverId: anchorDriverId, telegramId })
-        if (!authority) return null
-        const rows = await prisma.driver.findMany({
-            where: {
-                externalParkId: parkId,
-                dismissedAt: null,
-                id: { not: anchor.id },
-                OR: [{ externalPersonKey: clusterKey }, { phone: { endsWith: phone.slice(1) } }],
-            },
-            select: BOT_DRIVER_SELECT,
-        })
-        // Every row of that park that shares the licence or the exact number.
-        const sharing = rows.filter(row => row.externalPersonKey === clusterKey || exactRussianPhone(row.phone) === phone)
-        if (sharing.length !== 1) return null
-        const [row] = sharing
-        const profileId = row.externalDriverProfileId?.trim() || ''
-        if (
-            row.externalPersonKey !== clusterKey
-            || exactRussianPhone(row.phone) !== phone
-            || row.externalParkId !== parkId
-            || row.personResolutionStatus === 'conflict'
-            || !YANDEX_PROFILE_ID.test(profileId)
-        ) return null
-        const confirmed = await getConfirmedContactForDriverClusterV1(clusterKey)
-        const contacts = new Set([anchor.contactId, row.contactId, confirmed?.contactId].filter(Boolean))
-        if (contacts.size > 1) return null
         if (askYandex) {
             const park = await getYandexConnectionCredentialsV1(undefined, parkId)
-            if (!park || await yandexParkMembership(park, parkId, row.phone, profileId) !== 'member') return null
+            if (!park || await yandexParkMembership(park, parkId, candidate.phone, candidate.profileId) !== 'member') return null
         }
         return {
-            driver: row,
+            driver: candidate.driver,
             crossPark: {
                 anchorDriverId,
-                actingDriverId: row.id,
-                profileId,
+                actingDriverId: candidate.driver.id,
+                profileId: candidate.profileId,
                 parkId,
-                phone,
-                clusterKey,
+                phone: candidate.phone,
+                clusterKey: candidate.clusterKey,
                 provenAt: Date.now(),
             },
         }
@@ -574,12 +563,62 @@ async function proveCrossParkDriver(
 }
 
 /**
+ * Resolves one selected-park Driver row by Fleet's normalized VU cluster.
+ * The selected row's own phone is only a provider lookup value; it is not an
+ * identity key. A missing/ambiguous cluster, duplicate row or conflict fails
+ * closed. Contact confirmation is intentionally not required for ordinary
+ * Driver actions; Cash/referral apply their stricter Contact contract later.
+ */
+async function findCrossParkCandidate(
+    payload: unknown,
+    anchorDriverId: string,
+    telegramId: bigint,
+    anchor: BotDriverRow,
+    parkId: string,
+): Promise<CrossParkCandidate | null> {
+    const clusterKey = anchor.externalPersonKey?.trim() || ''
+    if (!clusterKey.startsWith('vu:') || !crossParkResolutionProven(anchor.personResolutionStatus)) return null
+    try {
+        const authority = await resolveCurrentBotDriverAuthority(payload, { driverId: anchorDriverId, telegramId })
+        if (!authority) return null
+        const rows = await prisma.driver.findMany({
+            where: {
+                externalParkId: parkId,
+                dismissedAt: null,
+                id: { not: anchor.id },
+                externalPersonKey: clusterKey,
+            },
+            select: BOT_DRIVER_SELECT,
+        })
+        if (rows.length !== 1) return null
+        const [row] = rows
+        const profileId = row.externalDriverProfileId?.trim() || ''
+        const phone = exactRussianPhone(row.phone)
+        if (
+            row.externalPersonKey !== clusterKey
+            || row.externalParkId !== parkId
+            || !crossParkResolutionProven(row.personResolutionStatus)
+            || !YANDEX_PROFILE_ID.test(profileId)
+            || !phone
+        ) return null
+        const confirmed = await getConfirmedContactForDriverClusterV1(clusterKey)
+        const contacts = new Set([anchor.contactId, row.contactId, confirmed?.contactId].filter(Boolean))
+        if (contacts.size > 1) return null
+        return { driver: row, profileId, parkId, phone, clusterKey }
+    } catch (error: unknown) {
+        console.warn('[driver-bot] cross-park Driver lookup failed:', error instanceof Error ? error.message : String(error))
+        return null
+    }
+}
+
+/**
  * Whether the proof an action started with still holds right before it changes
  * something at the provider. It keeps the park and Driver row fixed at the
  * action's start and never reads the selected park again; it refuses a proof
  * older than CROSS_PARK_PROOF_TTL_MS, or one that no longer names the same row,
- * profile, number and cluster. The link row is read again as well: its cluster,
- * number and park must still be the ones the action started with. Yandex was
+ * profile, number and cluster. The link row is read again as well: its cluster
+ * and park must still be the ones the action started with; its phone may differ
+ * between parks. Yandex was
  * asked when the action started; the provider call that follows reads the
  * profile in that park again. An action in the link row's own park has no
  * proof to keep.
@@ -602,7 +641,6 @@ async function crossParkProofStillHolds(
     if (
         !current
         || current.externalPersonKey !== anchor.externalPersonKey
-        || exactRussianPhone(current.phone) !== proof.phone
         || current.externalParkId !== anchor.externalParkId
     ) return false
     const again = (await proveCrossParkDriver(payload, proof.anchorDriverId, telegramId, current, proof.parkId, false))?.crossPark
@@ -1912,22 +1950,30 @@ async function handleSetActivePark(payload: any) {
     if (!park) return NextResponse.json({ error: 'PARK_NOT_FOUND' }, { status: 404 })
 
     // The link row's own park needs no provider call. Any other park is entered
-    // only when Yandex names the driver's phone there: an answer that proves
-    // nothing (no phone, timeout, error, malformed body) never switches the park.
-    // A row with no recorded park acts in the park it selects (driverYandexTarget),
-    // so for it Yandex must list the row's own profile there, not just its phone.
+    // only after Fleet resolves exactly one same-VU Driver row in that park;
+    // Yandex then proves that selected row's own profile and phone. An answer
+    // that proves nothing (timeout, error, malformed body or duplicate VU) never
+    // switches the park.
     const driver = await prisma.driver.findUnique({
         where: { id: mapping.driverId },
-        select: { phone: true, externalParkId: true, dismissedAt: true, yandexDriverId: true, externalDriverProfileId: true }
+        select: BOT_DRIVER_SELECT,
     })
     const recordedPark = driver?.externalParkId?.trim() || null
     const ownPark = !!driver && recordedPark === parkId && driver.dismissedAt === null
     if (!ownPark) {
-        const ownProfileId = recordedPark ? null : yandexContractorProfileId(driver)
-        if (!recordedPark && !ownProfileId) {
+        if (!driver) {
             return NextResponse.json({ error: 'PARK_MEMBERSHIP_UNKNOWN' }, { status: 503 })
         }
-        const membership = await yandexParkMembership(park, parkId, driver?.phone ?? null, ownProfileId)
+        // Legacy rows without a recorded CRM park have no cross-park VU
+        // candidate to resolve; retain their existing own-profile proof.
+        // Reconciled rows always use the selected park's exact VU profile.
+        const candidate = recordedPark
+            ? await findCrossParkCandidate(payload, mapping.driverId, telegramIdBigInt, driver, parkId)
+            : null
+        const ownProfileId = recordedPark ? candidate?.profileId ?? null : yandexContractorProfileId(driver)
+        const ownPhone = recordedPark ? candidate?.phone ?? null : driver.phone
+        if (!ownProfileId) return NextResponse.json({ error: 'PARK_MEMBERSHIP_UNKNOWN' }, { status: 503 })
+        const membership = await yandexParkMembership(park, parkId, ownPhone, ownProfileId)
         if (membership === 'absent') {
             return NextResponse.json({ error: 'NOT_IN_PARK', parkName: park.name || parkId }, { status: 403 })
         }

@@ -1751,7 +1751,7 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             expect(mocks.patchDriverTelegramLink).not.toHaveBeenCalled()
             const listings = calls.filter((call) => call.url.endsWith('/v1/parks/driver-profiles/list'))
             expect(listings.length).toBeGreaterThan(0)
-            expect(listings.every((call) => call.park === park && call.body.query.park.id === park && call.body.query.text === '+79030000001')).toBe(true)
+            expect(listings.every((call) => call.park === park && call.body.query.park.id === park && call.body.query.text === '79030000001')).toBe(true)
             // D2 writes nothing: no Telegram link is created or moved.
             expect(mocks.upsertDriverTelegramLink).not.toHaveBeenCalled()
         })
@@ -1780,7 +1780,7 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             ])
         })
 
-        test('the proof reads every row of the selected park that shares the licence or the number', async () => {
+        test('the proof reads exactly one selected-park row for the normalized licence cluster', async () => {
             selectedPark = NASH
 
             await act('change_limit', { limitValue: 5 })
@@ -1790,7 +1790,7 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
                     externalParkId: NASH,
                     dismissedAt: null,
                     id: { not: 'driver-1' },
-                    OR: [{ externalPersonKey: KEY }, { phone: { endsWith: '9030000001' } }],
+                    externalPersonKey: KEY,
                 },
                 select: expect.objectContaining({ externalDriverProfileId: true, externalParkId: true, personResolutionStatus: true, phone: true }),
             })
@@ -1802,7 +1802,6 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             ['no Contact at all', () => { anchor.contactId = null; drivers.forEach((candidate) => { candidate.contactId = null }); mocks.confirmedDriverCluster.mockResolvedValue(null) }],
             ['no Contacts confirmation of the cluster', () => { mocks.confirmedDriverCluster.mockResolvedValue(null) }],
             ['rows the reconciler only clustered by licence', () => { drivers.forEach((candidate) => { candidate.personResolutionStatus = 'vu_clustered' }) }],
-            ['rows not yet linked to any person', () => { drivers.forEach((candidate) => { candidate.personResolutionStatus = 'unlinked'; candidate.contactId = null }) }],
         ])('D2: with %s, the second park still acts on its own profile', async (_name, prepare) => {
             prepare()
             selectedPark = NASH
@@ -1964,11 +1963,6 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             }],
             ['the row now has another phone', () => { drivers.find((candidate) => candidate.id === `driver-${NASH}`)!.phone = '+79030000002' }],
             ['the row is marked as a person conflict', () => { drivers.find((candidate) => candidate.id === `driver-${NASH}`)!.personResolutionStatus = 'conflict' }],
-            ['the link row\'s phone changes', () => { anchor.phone = '+79030000009' }],
-            ['the link row and its second-park row both change to another number', () => {
-                anchor.phone = '+79030000009'
-                drivers.find((candidate) => candidate.id === `driver-${NASH}`)!.phone = '+79030000009'
-            }],
             ['a second row with the same licence appears in that park', () => { drivers.push(row(NASH, { id: 'driver-park-nash-2', externalDriverProfileId: 'd'.repeat(32) })) }],
             ['the row is dismissed', () => { drivers.find((candidate) => candidate.id === `driver-${NASH}`)!.dismissedAt = new Date() }],
             ['the row moves to another Contact', () => { drivers.find((candidate) => candidate.id === `driver-${NASH}`)!.contactId = 'contact-2' }],
@@ -2161,6 +2155,11 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
 
         beforeEach(() => { selectedPark = NASH })
 
+        test.each(['unlinked', 'vu_observed', 'unknown'])('an unproven selected row status %s is refused', async (status) => {
+            drivers.forEach((candidate) => { candidate.personResolutionStatus = status })
+            await expectRefused()
+        })
+
         test('another person with the same phone in that park', async () => {
             drivers = [anchor, row(NASH, { externalPersonKey: 'vu:9999999999' })]
             await expectRefused()
@@ -2176,23 +2175,31 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             await expectRefused()
         })
 
-        test('the same licence but another number in that park', async () => {
+        test('the same licence cluster with another park phone uses the selected row phone', async () => {
             drivers = [anchor, row(NASH, { phone: '+79030000002' })]
-            await expectRefused()
+            const response = await act('change_limit', { limitValue: 5 })
+            expect(response.status).toBe(200)
+            expect(puts()).toEqual([expect.objectContaining({ park: NASH, url: expect.stringContaining(PROFILE[NASH]) })])
+            const membership = calls.find((call) => call.url.endsWith('/v1/parks/driver-profiles/list'))
+            expect(membership?.body?.query?.text).toBe('79030000002')
         })
 
-        test('the person\'s row and another person with the same number in that park', async () => {
+        test('an unrelated row with the same phone does not shadow an exact VU match', async () => {
             drivers = [anchor, row(NASH), row(NASH, { id: 'driver-other-person', externalPersonKey: 'vu:9999999999', externalDriverProfileId: 'd'.repeat(32) })]
-            await expectRefused()
+            const response = await act('change_limit', { limitValue: 5 })
+            expect(response.status).toBe(200)
+            expect(puts()).toEqual([expect.objectContaining({ park: NASH, url: expect.stringContaining(PROFILE[NASH]) })])
         })
 
         test.each([
             ['no phone', null],
             ['a foreign phone that ends with the same ten digits', '+380 903 000 0001'],
             ['a short phone', '12345'],
-        ])('a link row with %s', async (_name, phone) => {
+        ])('a link row with %s still uses the selected park profile', async (_name, phone) => {
             anchor.phone = phone
-            await expectRefused()
+            const response = await act('change_limit', { limitValue: 5 })
+            expect(response.status).toBe(200)
+            expect(puts()).toEqual([expect.objectContaining({ park: NASH, url: expect.stringContaining(PROFILE[NASH]) })])
         })
 
         test('a link row in a person conflict', async () => {
@@ -2280,18 +2287,18 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
         })
     })
 
-    test('the cross-park proof (D2) selects by licence and exact number alone: no name, first match or write', () => {
+    test('the cross-park proof (D2) selects by normalized licence cluster and selected-row profile: no name, phone identity or write', () => {
         const route = readFileSync(resolve(process.cwd(), 'src/app/api/webhooks/bot/route.ts'), 'utf8')
         const proof = route.slice(route.indexOf('async function botActingDriver('), route.indexOf('const BOT_REQUEST_BUDGET_MS'))
             .replace(/\/\*[\s\S]*?\*\//g, '')
             .replace(/\/\/.*$/gm, '')
         expect(proof).toContain('async function crossParkProofStillHolds(')
-        expect(proof).toContain('if (sharing.length !== 1) return null')
-        expect(proof).toContain('row.externalPersonKey !== clusterKey')
-        expect(proof).toContain('exactRussianPhone(row.phone) !== phone')
-        expect(proof).toContain("row.personResolutionStatus === 'conflict'")
+        expect(proof).toContain('if (rows.length !== 1) return null')
+        expect(proof).toContain('externalPersonKey: clusterKey')
+        expect(proof).toContain('const phone = exactRussianPhone(row.phone)')
+        expect(proof).toContain('!crossParkResolutionProven(row.personResolutionStatus)')
         expect(proof).toContain('if (contacts.size > 1) return null')
-        expect(proof).toContain("yandexParkMembership(park, parkId, row.phone, profileId) !== 'member'")
+        expect(proof).toContain("yandexParkMembership(park, parkId, candidate.phone, candidate.profileId) !== 'member'")
         expect(proof).not.toMatch(/fullName|\.find\(|\[0\]|findFirst|uniqueProfileByPhone|phoneKey\(/)
         // It reads and never writes: no link, Driver or Contact is created or changed.
         expect(proof).not.toMatch(/\.(create|update|upsert|delete)(Many)?\(|Telegram(Link)?V1\(|patchDriverTelegramLinkV1/)
@@ -2357,8 +2364,19 @@ describe('B4: every provider call is bounded and nothing changes after the bot g
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
         mocks.findDriver.mockResolvedValue({
             id: 'driver-1', fullName: 'Test Driver', phone: '+70000000000', yandexDriverId: `park-profile:${'9'.repeat(32)}`,
-            externalDriverProfileId: PROFILE, externalParkId: 'park-1', externalPersonKey: null, contactId: 'contact-1',
+            externalDriverProfileId: PROFILE, externalParkId: 'park-1', externalPersonKey: 'vu:7000000000', contactId: 'contact-1',
+            personResolutionStatus: 'operator_confirmed',
         })
+        mocks.findDrivers.mockImplementation(async ({ where }: any) => {
+            if (where?.externalPersonKey !== 'vu:7000000000') return []
+            return [{
+                id: 'driver-selected', fullName: 'Test Driver', phone: '+70000000000',
+                yandexDriverId: `park-profile:${'9'.repeat(32)}`, externalDriverProfileId: PROFILE,
+                externalParkId: where.externalParkId, externalPersonKey: 'vu:7000000000', contactId: 'contact-1',
+                personResolutionStatus: 'operator_confirmed', dismissedAt: null,
+            }]
+        })
+        mocks.confirmedDriverCluster.mockResolvedValue(null)
         mocks.findDriverByYandex.mockResolvedValue(null)
         mocks.getYandexConnectionCredentials.mockResolvedValue(connection)
         mocks.recordDriverAction.mockResolvedValue({ action: { id: 'action-1' } })
@@ -2656,11 +2674,15 @@ describe('B4: every provider call is bounded and nothing changes after the bot g
 
     describe('park switch (set_active_park)', () => {
         const OTHER = 'park-2'
-        const listed = (...phones: string[]) => reply({ driver_profiles: phones.map((phone) => ({ driver_profile: { id: 'p', phones: [phone] } })) })
+        const listed = (...phones: string[]) => reply({ driver_profiles: phones.map((phone) => ({ driver_profile: { id: PROFILE, phones: [phone] } })) })
         const switched = () => mocks.patchDriverTelegramLink.mock.calls.length
 
         beforeEach(() => {
-            mocks.findDriver.mockResolvedValue({ phone: '+70000000000', externalParkId: 'park-1', dismissedAt: null })
+            mocks.findDriver.mockResolvedValue({
+                id: 'driver-1', phone: '+70000000000', externalParkId: 'park-1', dismissedAt: null,
+                externalPersonKey: 'vu:7000000000', externalDriverProfileId: PROFILE,
+                personResolutionStatus: 'operator_confirmed', contactId: 'contact-1',
+            })
             mocks.getYandexConnectionCredentials.mockResolvedValue({ ...connection, parkId: OTHER, name: 'Other park' })
         })
 
