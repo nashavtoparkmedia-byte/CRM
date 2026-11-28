@@ -5,6 +5,19 @@ const logger = require('../utils/logger');
 const { getRequiredBotCrmSecret } = require('../security/botCrmSecret');
 const { exactTelegramActionBinding } = require('../services/exactTelegramActionBinding');
 
+function normalizeParkName(value) {
+    return String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase('ru-RU');
+}
+
+function resolveSelectedPark(parks, text) {
+    const exact = parks.find((park) => park.name === text);
+    if (exact) return exact;
+    const normalizedText = normalizeParkName(text);
+    if (!normalizedText) return null;
+    const matches = parks.filter((park) => normalizeParkName(park.name) === normalizedText);
+    return matches.length === 1 ? matches[0] : null;
+}
+
 const CRM_URL = () => {
     if (process.env.BOT_ACTIONS_URL) return process.env.BOT_ACTIONS_URL;
     const fwd = process.env.CRM_WEBHOOK_URL;
@@ -89,7 +102,7 @@ const parkSelectScene = new Scenes.WizardScene('parkSelect',
         }
 
         const parks = ctx.wizard.state.parks || [];
-        const selected = parks.find(p => p.name === text);
+        const selected = resolveSelectedPark(parks, text);
 
         if (!selected) {
             await ctx.reply('Нажмите кнопку с названием парка.');
@@ -126,3 +139,5 @@ const parkSelectScene = new Scenes.WizardScene('parkSelect',
 );
 
 module.exports = parkSelectScene;
+module.exports.normalizeParkName = normalizeParkName;
+module.exports.resolveSelectedPark = resolveSelectedPark;
