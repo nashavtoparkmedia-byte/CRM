@@ -384,11 +384,6 @@ services:
       # value cannot redirect manager identification; the code default matches.
       TG_BOT_API_URL: ${TG_BOT_API_URL:-http://tg-bot:3001}
       BOT_CRM_SECRET: ${BOT_CRM_SECRET:?BOT_CRM_SECRET must be set in .env.production}
-      # Driver actions and scheduled Fleet checks must use the internal YFS
-      # service name; the localhost defaults are only valid outside Compose.
-      YANDEX_FLEET_SCRAPER_URL: ${YANDEX_FLEET_SCRAPER_URL:-http://yandex-fleet-scraper-api:3003}
-      SCRAPER_URL: ${SCRAPER_URL:-http://yandex-fleet-scraper-api:3003}
-      SCRAPER_API_URL: ${SCRAPER_API_URL:-http://yandex-fleet-scraper-api:3003/api/checks}
     volumes:
       # Записи звонков и медиа — write-through в S3, но локальный кэш нужен
       - gravity_recordings:/app/recordings
