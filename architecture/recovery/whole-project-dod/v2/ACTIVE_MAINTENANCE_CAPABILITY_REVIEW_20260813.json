@@ -47,10 +47,10 @@
     },
     {
       "capability_id": "mmc.reviewed.v1.fleet_operations.yandex_schema_db_push",
-      "p0_source_rebind_review": "Primary executor reviewed Compose diff: the migration command and target are unchanged; P0 changes shift the source hash and coordinate.",
+      "p0_source_rebind_review": "Primary executor reviewed Compose diff: the migration command and target are unchanged; P0 changes shift the source hash, coordinate, and analyzer site signature.",
       "status": "APPROVED",
       "approved": true,
-      "source": { "path": "deploy/docker-compose.production.yml", "source_sha256": "3cb0ca17888d40622d87e2bb6892b928782da6440f6f741bcbe7862ca1557c14", "entrypoint": "yandex-fleet-scraper production container command", "site_signatures": ["ca2d6ec854b6c1988df6560a08cec502c5f279baa5c00e4fcf1859ce9279782d"] },
+      "source": { "path": "deploy/docker-compose.production.yml", "source_sha256": "29c8ed3d1bfa6c55da26142ca9e559dfd26207ce9dd2e14394b713daf28e2c86", "entrypoint": "yandex-fleet-scraper production container command", "site_signatures": ["3aed049c6f4aece0568995212fe8e5eedc26086987374d715e7cf32583c067ac"] },
       "lifecycle": "MIGRATION",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_DEPLOYMENT_ENTRYPOINT",
       "lifecycle_evidence": "Production compose applies the checked scraper schema before starting the API.",

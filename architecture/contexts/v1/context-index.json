@@ -124,7 +124,7 @@
     },
     "lifecycle_surface_registry": {
       "path": "architecture/recovery/whole-project-dod/v2/LIFECYCLE_SURFACE_CLASSIFICATION_REGISTRY.json",
-      "sha256": "1253236dcec761056ad963df08e208c136dc495177c98a5cf0c62f0c1df29195"
+      "sha256": "1eb66d2a84edf9f510f8dbdf688810f20bac65740c0c5ef8f289ba88de65faa9"
     },
     "module_inventory": {
       "path": "architecture/evidence/v1/module-inventory.json",
@@ -159,7 +159,7 @@
     },
     "executable_path_ownership_coverage": {
       "path": "architecture/contexts/v1/executable-path-ownership-coverage.json",
-      "sha256": "e911ffee9417374763b7e19eda1e927009c8efa25c5f757f84690eaf98c73c55"
+      "sha256": "846e632dce8dfdcfce71e9a07a48394816a8a31644a0ce956c6242dde0cab235"
     },
     "executable_path_ownership_current_dependencies": {
       "path": "architecture/contexts/v1/executable-path-ownership-current-dependencies.json",

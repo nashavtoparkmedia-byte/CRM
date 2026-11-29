@@ -384,6 +384,9 @@ services:
       # value cannot redirect manager identification; the code default matches.
       TG_BOT_API_URL: ${TG_BOT_API_URL:-http://tg-bot:3001}
       BOT_CRM_SECRET: ${BOT_CRM_SECRET:?BOT_CRM_SECRET must be set in .env.production}
+      # YFS API is reachable only on the internal Compose network; never use
+      # the application container's localhost fallback for Telegram actions.
+      YANDEX_FLEET_SCRAPER_URL: ${YANDEX_FLEET_SCRAPER_URL:-http://yandex-fleet-scraper-api:3003}
     volumes:
       # Записи звонков и медиа — write-through в S3, но локальный кэш нужен
       - gravity_recordings:/app/recordings
