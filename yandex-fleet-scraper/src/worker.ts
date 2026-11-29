@@ -220,8 +220,14 @@ export async function processCheck(job: Job) {
     // ─────────────────────────────────────────────────────────────────────────
 
     const account = check.account;
-    if (account.state !== 'ACTIVE') {
+    if (account.state !== 'ACTIVE' || !account.storageStateVerifiedAt) {
         const msg = `Account is in state ${account.state}`;
+        if (account.state === 'ACTIVE' && !account.storageStateVerifiedAt) {
+            await prisma.account.update({
+                where: { id: account.id },
+                data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null },
+            });
+        }
         await failCheck(checkId, msg);
         throw new UnrecoverableError(msg);
     }
@@ -261,7 +267,7 @@ export async function processCheck(job: Job) {
             storageState = decryptFleetStorageState(account.storageStateEncrypted);
         } catch {
             const msg = 'NEED_REAUTH: account storage state is missing or unreadable';
-            await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH' } });
+            await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null } });
             await failCheck(checkId, msg, [], (check as any).metadata, jobCrmDriverId);
             throw new UnrecoverableError(msg);
         }
@@ -299,7 +305,7 @@ export async function processCheck(job: Job) {
             // ── Auth check ──────────────────────────────────────────────────────────
             if (p.url().includes('passport.yandex.ru') || p.url().includes('/login')) {
                 console.log(`[Worker][${checkId}] ⚠️ Session expired — redirected to login`);
-                await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH' } });
+                await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null } });
                 await takeStepScreenshot(p, checkId, 'err_reauth');
                 await failCheck(checkId, 'NEED_REAUTH', [], (check as any).metadata);
                 throw new UnrecoverableError('NEED_REAUTH');
@@ -565,7 +571,7 @@ interface DriverActionJob {
 
 async function withDriverProfile<T>(fn: (page: Page) => Promise<T>): Promise<T> {
     const accounts = await prisma.account.findMany({
-        where: { state: 'ACTIVE', storageStateEncrypted: { not: null } },
+        where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null } },
         select: { id: true, storageStateEncrypted: true },
     });
     if (accounts.length === 0) {
@@ -580,7 +586,7 @@ async function withDriverProfile<T>(fn: (page: Page) => Promise<T>): Promise<T> 
     try {
         storageState = decryptFleetStorageState(account.storageStateEncrypted!);
     } catch {
-        await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH' } });
+        await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null } });
         throw new Error('NEED_REAUTH: active YFS account storage state is unreadable');
     }
 
@@ -605,7 +611,7 @@ async function withDriverProfile<T>(fn: (page: Page) => Promise<T>): Promise<T> 
         return await fn(page);
     } catch (error: any) {
         if (/NEED_REAUTH|passport\.yandex\.ru|\/login/i.test(error?.message || '')) {
-            await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH' } });
+            await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null } });
         }
         throw error;
     } finally {

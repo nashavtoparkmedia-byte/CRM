@@ -11,8 +11,10 @@ chromium.use(stealthPlugin());
  * Bind the Owner-approved persistent Fleet login to one YFS Account.
  *
  * The browser profile is created by `npm run login`; this command captures its
- * Playwright state, encrypts it with STORAGESTATE_ENC_KEY and atomically marks
- * the selected Account ACTIVE. No password or session material is printed.
+ * Playwright state and encrypts it with STORAGESTATE_ENC_KEY. Enrollment alone
+ * never marks the Account ACTIVE: a separate read-only provider verification
+ * must prove the configured park scope first. No password or session material
+ * is printed.
  */
 const prisma = new PrismaClient();
 
@@ -40,12 +42,13 @@ async function main(): Promise<void> {
             data: {
                 storageStateEncrypted: encrypted,
                 storageStateUpdatedAt: new Date(),
-                state: 'ACTIVE',
+                storageStateVerifiedAt: null,
+                state: 'NEED_REAUTH',
                 failureStreak: 0,
                 healthScore: 100,
             },
         });
-        console.log('Fleet session enrolled and account activated.');
+        console.log('Fleet session enrolled; provider verification is required before activation.');
     } finally {
         await context.close().catch(() => undefined);
     }

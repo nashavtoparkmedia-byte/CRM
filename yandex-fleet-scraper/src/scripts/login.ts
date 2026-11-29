@@ -5,7 +5,7 @@ import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 
 chromium.use(stealthPlugin());
 
-const BOT_PROFILE_DIR = path.join(process.cwd(), '.bot_profile');
+const BOT_PROFILE_DIR = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile');
 
 async function main() {
     console.log('🚀 Starting manual login flow for fleet.yandex.ru...');

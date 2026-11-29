@@ -14,7 +14,8 @@ async function main() {
     console.log('Healing scraper account...');
     try {
         await prisma.account.updateMany({
-            data: { healthScore: 100, failureStreak: 0, state: 'ACTIVE' }
+            where: { storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null } },
+            data: { healthScore: 100, failureStreak: 0 }
         });
         await prisma.check.deleteMany({});
         console.log('Account healed and queue cleared!');

@@ -13,6 +13,7 @@ const fastify = Fastify({ logger: true });
 const accountAdminMetadataSelect = {
     id: true, name: true, state: true, healthScore: true, failureStreak: true,
     lastKnownChecksLeft: true, lastSuccessAt: true, lastFailureAt: true,
+    storageStateUpdatedAt: true, storageStateVerifiedAt: true,
 } as const;
 
 const checksQueue = createCheckHistoryQueueV1();
@@ -113,7 +114,7 @@ fastify.post('/api/checks', async (request, reply) => {
 
     // Account Dispatcher logic: Find an ACTIVE account, ordered by least failureStreak and highest healthScore
     const activeAccounts = await prisma.account.findMany({
-        where: { state: 'ACTIVE' },
+        where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null } },
         orderBy: [
             { healthScore: 'desc' },
             { failureStreak: 'asc' },
@@ -244,17 +245,18 @@ fastify.post('/admin/accounts', async (request, reply) => {
 
 fastify.put('/admin/accounts/:id/state', async (request, reply) => {
     const { id } = request.params as any;
-    const { state, force } = request.body as any;
+    const { state } = request.body as any;
 
     const account = await prisma.account.findUnique({
         where: { id },
-        select: { id: true, state: true, storageStateEncrypted: true },
+        select: { id: true, state: true, storageStateEncrypted: true, storageStateVerifiedAt: true },
     });
     if (!account) return reply.status(404).send({ error: 'Account not found' });
 
-    // Guard against moving to ACTIVE without force bypass or valid storage
-    if (state === 'ACTIVE' && !force && !account.storageStateEncrypted) {
-        return reply.status(400).send({ error: 'Cannot set state to ACTIVE without storage state. Use Playwright verification or provide {force: true}' });
+    // ACTIVE is reserved for the read-only provider verifier. The admin state
+    // endpoint must not become a force-activation backdoor.
+    if (state === 'ACTIVE' && (!account.storageStateEncrypted || !account.storageStateVerifiedAt)) {
+        return reply.status(400).send({ error: 'Cannot set state to ACTIVE before provider session verification.' });
     }
 
     const updated = await prisma.account.update({
@@ -366,7 +368,9 @@ fastify.get('/api/fleet-cookies', async (_request, reply) => {
 fastify.get('/health', async () => {
     try {
         await prisma.$queryRaw`SELECT 1`; // Test DB connection
-        const activeAccountsCount = await prisma.account.count({ where: { state: 'ACTIVE' } });
+        const activeAccountsCount = await prisma.account.count({
+            where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null } },
+        });
         const queueDepth = await checksQueue.getJobCounts('wait', 'delayed');
 
         return {

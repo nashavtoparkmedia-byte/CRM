@@ -34,10 +34,11 @@ Partial update 2026-11-26: F-26 manual Fleet sync starts the existing fenced run
 The reconciler also reuses stored Fleet `created_date` evidence for legacy Driver rows when a later response omits
 that optional field. Verified against candidate `b2977cfac7fb1d9ef792244ced553c7194350886`.
 Partial update 2026-11-29: F-27 YFS sessions are enrolled from the Owner's existing persistent
-Playwright login with `enroll:session`, encrypted into `Account.storageStateEncrypted`, and consumed by both
-Fleet checks and driver-actions. Missing, unreadable, expired, or ambiguous active sessions fail closed to
-`NEED_REAUTH`; no driver-action path falls back to an unbound `.bot_profile`. Verified on isolated synthetic
-SQLite/Playwright data; no provider login was performed.
+Playwright login with `enroll:session`, encrypted into `Account.storageStateEncrypted`, then admitted by the
+read-only `verify:session` park-scope probe before `Account.ACTIVE`. The state is consumed by both Fleet checks
+and driver-actions. Missing, unreadable, expired, or ambiguous active sessions fail closed to `NEED_REAUTH`;
+no driver-action path falls back to an unbound `.bot_profile`. The verifier was tested with synthetic observations;
+no provider login was performed.
 
 # YOKO CRM — Engineering Map
 
@@ -1234,10 +1235,12 @@ idempotency key = BullMQ `jobId`) → `worker.ts` (Playwright context seeded fro
 the selected Account's encrypted storage state) → `fireWebhook` to
 `CRM_WEBHOOK_URL` → `POST G/app/api/monitoring/fleet-check/callback/route.ts` →
 `Driver` + `DriverEvent`.
-The Owner procedure is `npm run login` followed by
-`YFS_ACCOUNT_ID=… npm run enroll:session` with `STORAGESTATE_ENC_KEY`;
-driver-actions use the same single ACTIVE enrolled Account and fail closed on
-missing, ambiguous, or expired state.
+The Owner procedure is `npm run login`, then
+`YFS_ACCOUNT_ID=… npm run enroll:session`, then
+`YFS_ACCOUNT_ID=… YFS_EXPECTED_PARK_IDS=… npm run verify:session`, all with
+`STORAGESTATE_ENC_KEY`. Enrollment alone remains `NEED_REAUTH`; driver-actions
+use the same single ACTIVE admitted Account and fail closed on missing,
+ambiguous, or expired state.
 
 **F-28 Task creation**
 Manual / from a message: `createTask` (`G/app/tasks/actions.ts`) → `task.create`
