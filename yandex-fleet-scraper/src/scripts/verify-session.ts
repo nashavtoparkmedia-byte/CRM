@@ -3,7 +3,12 @@ import { PrismaClient } from '@prisma/client';
 import { chromium } from 'playwright-extra';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { decryptFleetStorageState } from '../lib/session-state.js';
-import { evaluateFleetVerification, parseExpectedParkIds } from '../lib/session-verifier.js';
+import {
+    evaluateFleetVerification,
+    extractFleetParkProof,
+    parseExpectedParkIds,
+    type FleetParkProof,
+} from '../lib/session-verifier.js';
 
 chromium.use(stealthPlugin());
 
@@ -40,22 +45,30 @@ async function main(): Promise<void> {
     try {
         for (const parkId of parkIds) {
             const page = await context.newPage();
+            const proofPromises: Array<Promise<FleetParkProof | null>> = [];
+            page.on('response', response => {
+                if (!response.url().startsWith('https://fleet.yandex.ru/')) return;
+                if (!response.headers()['content-type']?.toLowerCase().includes('application/json')) return;
+                proofPromises.push((async () => {
+                    try {
+                        return extractFleetParkProof(await response.json(), parkId);
+                    } catch {
+                        return null;
+                    }
+                })());
+            });
             const response = await page.goto(
                 `https://fleet.yandex.ru/map/drivers?park_id=${encodeURIComponent(parkId)}`,
                 { waitUntil: 'domcontentloaded', timeout: 30000 },
             );
+            await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => undefined);
+            const parkProof = (await Promise.all(proofPromises)).find(Boolean) || null;
             const bodyText = (await page.locator('body').innerText().catch(() => '')).slice(0, 4000);
-            const proofParkId = await page.evaluate((expectedParkId) => {
-                const attributes = ['data-park-id', 'data-parkid', 'data-testid', 'href', 'aria-label'];
-                return Array.from(document.querySelectorAll<HTMLElement>('*')).some(element =>
-                    attributes.some(attribute => (element.getAttribute(attribute) || '').includes(expectedParkId)),
-                ) ? expectedParkId : null;
-            }, parkId).catch(() => null);
             const result = evaluateFleetVerification({
                 finalUrl: page.url(),
                 status: response?.status() ?? null,
                 bodyText,
-                proofParkId,
+                parkProof,
                 authenticatedUiMarker: /водител|drivers|contractors|диспетчерская/i.test(bodyText),
             }, parkId);
             await page.close().catch(() => undefined);
