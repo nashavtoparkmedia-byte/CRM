@@ -5039,6 +5039,36 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-yfs-internal-route-f0c34b27-20261129",
+      "reviewed_at": "2026-11-29T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_RESTORE_MASTER_AUTONOMOUS_PRODUCT_MANDATE_3_0",
+      "reason": "The production Compose change supplies Gravity with the existing internal YFS API service address, eliminating the localhost fallback that made Telegram current-order actions unreachable from the CRM container. It changes no service boundary, credential authority, lifecycle classification or public contract; the registered Compose source fingerprint is updated mechanically and the existing Fleet-owned YFS services remain unchanged.",
+      "predecessor": {
+        "tracked_executable_surfaces": 2904,
+        "tracked_inventory_sha256": "e4588ef4a6a8c0bcf731b73fb32f9a9e2c2770cc28d5490d6de998bfd028538b",
+        "coverage_sha256": "d9dc27fede41896b33f1caf5512bcbabc2069273983fcb550c011fb988ca7d68"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2904,
+        "tracked_inventory_sha256": "c505dafb723ba4986f3089949d07e433f4b2d7ab60be9c1377339106c6e88184",
+        "coverage_sha256": "d9dc27fede41896b33f1caf5512bcbabc2069273983fcb550c011fb988ca7d68"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
