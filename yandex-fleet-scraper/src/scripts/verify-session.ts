@@ -44,11 +44,20 @@ async function main(): Promise<void> {
                 `https://fleet.yandex.ru/map/drivers?park_id=${encodeURIComponent(parkId)}`,
                 { waitUntil: 'domcontentloaded', timeout: 30000 },
             );
+            const bodyText = (await page.locator('body').innerText().catch(() => '')).slice(0, 4000);
+            const proofParkId = await page.evaluate((expectedParkId) => {
+                const attributes = ['data-park-id', 'data-parkid', 'data-testid', 'href', 'aria-label'];
+                return Array.from(document.querySelectorAll<HTMLElement>('*')).some(element =>
+                    attributes.some(attribute => (element.getAttribute(attribute) || '').includes(expectedParkId)),
+                ) ? expectedParkId : null;
+            }, parkId).catch(() => null);
             const result = evaluateFleetVerification({
                 finalUrl: page.url(),
                 status: response?.status() ?? null,
-                bodyText: (await page.locator('body').innerText().catch(() => '')).slice(0, 4000),
-            });
+                bodyText,
+                proofParkId,
+                authenticatedUiMarker: /водител|drivers|contractors|диспетчерская/i.test(bodyText),
+            }, parkId);
             await page.close().catch(() => undefined);
             if (!result.ok) throw new Error(`Fleet provider verification failed for configured park (${result.reason})`);
         }

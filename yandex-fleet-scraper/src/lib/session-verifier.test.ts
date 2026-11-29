@@ -5,10 +5,12 @@ describe('Fleet provider session admission', () => {
         finalUrl: 'https://fleet.yandex.ru/map/drivers?park_id=park-1',
         status: 200,
         bodyText: 'Диспетчерская Водители',
+        proofParkId: 'park-1',
+        authenticatedUiMarker: true,
     };
 
     test('accepts an authenticated Fleet park page', () => {
-        expect(evaluateFleetVerification(valid)).toEqual({ ok: true });
+        expect(evaluateFleetVerification(valid, 'park-1')).toEqual({ ok: true });
     });
 
     test.each([
@@ -16,8 +18,12 @@ describe('Fleet provider session admission', () => {
         ['no park access', { ...valid, bodyText: 'Парки не найдены' }],
         ['wrong host', { ...valid, finalUrl: 'https://example.test/' }],
         ['provider failure', { ...valid, status: 503 }],
+        ['empty SPA', { ...valid, bodyText: '', authenticatedUiMarker: false, proofParkId: null }],
+        ['missing expected park proof', { ...valid, proofParkId: null }],
+        ['wrong park proof', { ...valid, proofParkId: 'park-2' }],
+        ['missing authenticated UI marker', { ...valid, authenticatedUiMarker: false }],
     ])('rejects %s', (_name, observation) => {
-        expect(evaluateFleetVerification(observation)).toMatchObject({ ok: false });
+        expect(evaluateFleetVerification(observation, 'park-1')).toMatchObject({ ok: false });
     });
 
     test('requires and de-duplicates an explicit park scope', () => {
