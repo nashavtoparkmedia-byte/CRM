@@ -6,6 +6,7 @@ import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { parseDriverHistory } from './lib/parser.js';
 import { scanFleetOrderRows, type LocatedOrder } from './lib/order-locator.js';
 import { decryptFleetStorageState } from './lib/session-state.js';
+import { parseVerifiedParkIds } from './lib/session-verifier.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { expect } from '@playwright/test';
@@ -225,7 +226,7 @@ export async function processCheck(job: Job) {
         if (account.state === 'ACTIVE' && !account.storageStateVerifiedAt) {
             await prisma.account.update({
                 where: { id: account.id },
-                data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null },
+                data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
             });
         }
         await failCheck(checkId, msg);
@@ -569,10 +570,10 @@ interface DriverActionJob {
     reason: string | null;
 }
 
-async function withDriverProfile<T>(fn: (page: Page) => Promise<T>): Promise<T> {
+async function withDriverProfile<T>(parkId: string, fn: (page: Page) => Promise<T>): Promise<T> {
     const accounts = await prisma.account.findMany({
-        where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null } },
-        select: { id: true, storageStateEncrypted: true },
+        where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null }, verifiedParkIds: { not: null } },
+        select: { id: true, storageStateEncrypted: true, verifiedParkIds: true },
     });
     if (accounts.length === 0) {
         throw new Error('NEED_REAUTH: no active YFS account with enrolled storage state');
@@ -582,11 +583,16 @@ async function withDriverProfile<T>(fn: (page: Page) => Promise<T>): Promise<T> 
     }
 
     const account = accounts[0]!;
+    const verifiedParkIds = parseVerifiedParkIds(account.verifiedParkIds);
+    if (!verifiedParkIds.includes(parkId)) {
+        await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null } });
+        throw new Error('NEED_REAUTH: requested park is outside the provider-verified park scope');
+    }
     let storageState: ReturnType<typeof decryptFleetStorageState>;
     try {
         storageState = decryptFleetStorageState(account.storageStateEncrypted!);
     } catch {
-        await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null } });
+        await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null } });
         throw new Error('NEED_REAUTH: active YFS account storage state is unreadable');
     }
 
@@ -599,23 +605,23 @@ async function withDriverProfile<T>(fn: (page: Page) => Promise<T>): Promise<T> 
             '--lang=ru-RU',
         ],
     });
-    const context = await browser.newContext({
-        storageState: storageState as any,
-        locale: 'ru-RU',
-        viewport: null,
-    });
-    await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
-
+    let context: BrowserContext | undefined;
     try {
+        context = await browser.newContext({
+            storageState: storageState as any,
+            locale: 'ru-RU',
+            viewport: null,
+        });
+        await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
         const page = context.pages()[0] ?? await context.newPage();
         return await fn(page);
     } catch (error: any) {
-        if (/NEED_REAUTH|passport\.yandex\.ru|\/login/i.test(error?.message || '')) {
-            await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null } });
+        if (!context || /NEED_REAUTH|passport\.yandex\.ru|\/login/i.test(error?.message || '')) {
+            await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null } });
         }
         throw error;
     } finally {
-        await context.close().catch(() => {});
+        if (context) await context.close().catch(() => {});
         await browser.close().catch(() => {});
     }
 }
@@ -929,7 +935,7 @@ async function processGetPrice(job: DriverActionJob) {
         return;
     }
 
-    await withDriverProfile(async (page) => {
+    await withDriverProfile(parkId, async (page) => {
         // 1) Find active order via the proven /contractors/<id>/orders tab.
         const active = await locateActiveOrder(page, driverYandexId, parkId);
         if (!active) {
@@ -986,7 +992,7 @@ async function processCompleteOrder(job: DriverActionJob) {
     const { taskId, driverYandexId, parkId } = job;
     const liveEnabled = envFlag('COMPLETE_ORDER_LIVE_ENABLED', false);
 
-    await withDriverProfile(async (page) => {
+    await withDriverProfile(parkId, async (page) => {
         const active = await locateActiveOrder(page, driverYandexId, parkId);
         if (!active) {
             await patchDriverActionState(taskId, {
@@ -1076,7 +1082,7 @@ async function processCancelOrder(job: DriverActionJob) {
     // Set CANCEL_ORDER_SCREENSHOT_PROBE=true to enable without actually confirming.
     const screenshotProbe = envFlag('CANCEL_ORDER_SCREENSHOT_PROBE', false);
 
-    await withDriverProfile(async (page) => {
+    await withDriverProfile(parkId, async (page) => {
         const active = await locateActiveOrder(page, driverYandexId, parkId);
         if (!active) {
             await patchDriverActionState(taskId, {

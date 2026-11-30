@@ -5,7 +5,7 @@ export async function disableAccountsWithoutStorageStateV1() {
     const prisma = new PrismaClient()
     try {
         return await prisma.account.updateMany({
-            where: { OR: [{ storageStateEncrypted: null }, { storageStateVerifiedAt: null }] },
+            where: { OR: [{ storageStateEncrypted: null }, { storageStateVerifiedAt: null }, { verifiedParkIds: null }] },
             data: { state: 'DISABLED' },
         })
     } finally {

@@ -43,6 +43,7 @@ async function main(): Promise<void> {
                 storageStateEncrypted: encrypted,
                 storageStateUpdatedAt: new Date(),
                 storageStateVerifiedAt: null,
+                verifiedParkIds: null,
                 state: 'NEED_REAUTH',
                 failureStreak: 0,
                 healthScore: 100,

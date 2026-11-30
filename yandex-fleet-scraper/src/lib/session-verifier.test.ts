@@ -1,12 +1,13 @@
-import { evaluateFleetVerification, extractFleetParkProof, parseExpectedParkIds } from './session-verifier.js';
+import { evaluateFleetVerification, extractFleetParkProof, parseExpectedParkIds, parseVerifiedParkIds, serializeVerifiedParkIds } from './session-verifier.js';
 
 describe('Fleet provider session admission', () => {
     const valid = {
         finalUrl: 'https://fleet.yandex.ru/map/drivers?park_id=park-1',
         status: 200,
         bodyText: 'Диспетчерская Водители',
-        parkProof: { parkId: 'park-1', displayName: 'Yoko', capabilityKey: 'drivers' },
+        parkProof: { parkId: 'park-1', displayName: 'Yoko', capabilityKey: 'permissions', endpointPath: '/api/parks' },
         authenticatedUiMarker: true,
+        providerEndpointPath: '/api/parks',
     };
 
     test('accepts an authenticated Fleet park page', () => {
@@ -22,6 +23,8 @@ describe('Fleet provider session admission', () => {
         ['missing expected park proof', { ...valid, parkProof: null }],
         ['wrong park proof', { ...valid, parkProof: { parkId: 'park-2', displayName: 'Other', capabilityKey: 'drivers' } }],
         ['missing authenticated UI marker', { ...valid, authenticatedUiMarker: false }],
+        ['unbound provider endpoint', { ...valid, providerEndpointPath: '/api/unrelated' }],
+        ['unbound proof endpoint', { ...valid, parkProof: { ...valid.parkProof, endpointPath: '/api/v1/parks' } }],
     ])('rejects %s', (_name, observation) => {
         expect(evaluateFleetVerification(observation, 'park-1')).toMatchObject({ ok: false });
     });
@@ -36,9 +39,18 @@ describe('Fleet provider session admission', () => {
     test('rejects reflected-only park ids and accepts structured provider evidence', () => {
         expect(extractFleetParkProof({ park_id: 'park-1' }, 'park-1')).toBeNull();
         expect(extractFleetParkProof({ href: '/map?park_id=park-1', name: 'Yoko' }, 'park-1')).toBeNull();
-        expect(extractFleetParkProof({ park_id: 'park-2', name: 'Other', drivers: [{}] }, 'park-1')).toBeNull();
-        expect(extractFleetParkProof({ park_id: 'park-1', name: 'Yoko', drivers: [] }, 'park-1')).toBeNull();
-        expect(extractFleetParkProof({ park_id: 'park-1', name: 'Yoko', drivers: [{ id: 'd1' }] }, 'park-1'))
-            .toEqual({ parkId: 'park-1', displayName: 'Yoko', capabilityKey: 'drivers' });
+        expect(extractFleetParkProof({ park_id: 'park-2', name: 'Other', permissions: ['drivers'] }, 'park-1')).toBeNull();
+        expect(extractFleetParkProof({ park_id: 'park-1', name: 'Yoko', permissions: {} }, 'park-1')).toBeNull();
+        expect(extractFleetParkProof({ park_id: 'park-1', name: 'Yoko', permissions: ['denied'] }, 'park-1')).toBeNull();
+        expect(extractFleetParkProof({ park_id: 'park-1', name: 'Yoko', permissions: ['drivers'] }, 'park-1', '/api/parks'))
+            .toEqual({ parkId: 'park-1', displayName: 'Yoko', capabilityKey: 'permissions', endpointPath: '/api/parks' });
+        expect(extractFleetParkProof({ park_id: 'park-1', name: 'Yoko', permissions: ['drivers'] }, 'park-1', '/api/other')).toBeNull();
+    });
+
+    test('round-trips the exact verified park scope', () => {
+        const encoded = serializeVerifiedParkIds(['park-2', 'park-1', 'park-1']);
+        expect(encoded).toBe('["park-1","park-2"]');
+        expect(parseVerifiedParkIds(encoded)).toEqual(['park-1', 'park-2']);
+        expect(parseVerifiedParkIds('["park-1",3]')).toEqual([]);
     });
 });

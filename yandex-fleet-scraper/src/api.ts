@@ -114,7 +114,7 @@ fastify.post('/api/checks', async (request, reply) => {
 
     // Account Dispatcher logic: Find an ACTIVE account, ordered by least failureStreak and highest healthScore
     const activeAccounts = await prisma.account.findMany({
-        where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null } },
+        where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null }, verifiedParkIds: { not: null } },
         orderBy: [
             { healthScore: 'desc' },
             { failureStreak: 'asc' },
@@ -249,13 +249,13 @@ fastify.put('/admin/accounts/:id/state', async (request, reply) => {
 
     const account = await prisma.account.findUnique({
         where: { id },
-        select: { id: true, state: true, storageStateEncrypted: true, storageStateVerifiedAt: true },
+        select: { id: true, state: true, storageStateEncrypted: true, storageStateVerifiedAt: true, verifiedParkIds: true },
     });
     if (!account) return reply.status(404).send({ error: 'Account not found' });
 
     // ACTIVE is reserved for the read-only provider verifier. The admin state
     // endpoint must not become a force-activation backdoor.
-    if (state === 'ACTIVE' && (!account.storageStateEncrypted || !account.storageStateVerifiedAt)) {
+    if (state === 'ACTIVE' && (!account.storageStateEncrypted || !account.storageStateVerifiedAt || !account.verifiedParkIds)) {
         return reply.status(400).send({ error: 'Cannot set state to ACTIVE before provider session verification.' });
     }
 
@@ -369,7 +369,7 @@ fastify.get('/health', async () => {
     try {
         await prisma.$queryRaw`SELECT 1`; // Test DB connection
         const activeAccountsCount = await prisma.account.count({
-            where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null } },
+            where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null }, verifiedParkIds: { not: null } },
         });
         const queueDepth = await checksQueue.getJobCounts('wait', 'delayed');
 

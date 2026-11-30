@@ -19,6 +19,12 @@ describe('Fleet encrypted session state', () => {
         expect(() => encryptFleetStorageState({ origins: [] }, KEY)).toThrow('cookies array');
     });
 
+    test('rejects malformed cookie and origin entries', () => {
+        expect(() => encryptFleetStorageState({ cookies: [{ value: 'missing-name' }] }, KEY)).toThrow('invalid cookie');
+        expect(() => encryptFleetStorageState({ cookies: [], origins: [{ origin: 'https://fleet.yandex.ru', localStorage: [{ name: 'x' }] }] }, KEY)).toThrow('invalid origin');
+        expect(() => encryptFleetStorageState({ cookies: [], origins: [{ origin: 'https://example.test', localStorage: [] }] }, KEY)).toThrow('invalid origin');
+    });
+
     test('rejects tampering and a wrong key', () => {
         const encoded = encryptFleetStorageState({ cookies: [] }, KEY);
         const tampered = `${encoded.slice(0, -1)}${encoded.endsWith('0') ? '1' : '0'}`;

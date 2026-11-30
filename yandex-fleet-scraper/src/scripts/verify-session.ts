@@ -7,6 +7,7 @@ import {
     evaluateFleetVerification,
     extractFleetParkProof,
     parseExpectedParkIds,
+    serializeVerifiedParkIds,
     type FleetParkProof,
 } from '../lib/session-verifier.js';
 
@@ -40,18 +41,21 @@ async function main(): Promise<void> {
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
-    const context = await browser.newContext({ storageState: storageState as any });
-
+    let context: import('playwright').BrowserContext | undefined;
     try {
+        context = await browser.newContext({ storageState: storageState as any });
         for (const parkId of parkIds) {
             const page = await context.newPage();
             const proofPromises: Array<Promise<FleetParkProof | null>> = [];
             page.on('response', response => {
-                if (!response.url().startsWith('https://fleet.yandex.ru/')) return;
+                const responseUrl = new URL(response.url());
+                if (responseUrl.origin !== 'https://fleet.yandex.ru') return;
+                if (!/^\/api\/(?:v1\/)?parks(?:\/(?:access|scope|list))?$/u.test(responseUrl.pathname)) return;
+                if (response.status() < 200 || response.status() >= 300) return;
                 if (!response.headers()['content-type']?.toLowerCase().includes('application/json')) return;
                 proofPromises.push((async () => {
                     try {
-                        return extractFleetParkProof(await response.json(), parkId);
+                        return extractFleetParkProof(await response.json(), parkId, responseUrl.pathname);
                     } catch {
                         return null;
                     }
@@ -69,6 +73,7 @@ async function main(): Promise<void> {
                 status: response?.status() ?? null,
                 bodyText,
                 parkProof,
+                providerEndpointPath: parkProof?.endpointPath ?? null,
                 authenticatedUiMarker: /водител|drivers|contractors|диспетчерская/i.test(bodyText),
             }, parkId);
             await page.close().catch(() => undefined);
@@ -79,6 +84,7 @@ async function main(): Promise<void> {
             where: { id: account.id },
             data: {
                 storageStateVerifiedAt: new Date(),
+                verifiedParkIds: serializeVerifiedParkIds(parkIds),
                 state: 'ACTIVE',
                 failureStreak: 0,
                 healthScore: 100,
@@ -88,11 +94,11 @@ async function main(): Promise<void> {
     } catch (error) {
         await prisma.account.update({
             where: { id: account.id },
-            data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null },
+            data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
         }).catch(() => undefined);
         throw error;
     } finally {
-        await context.close().catch(() => undefined);
+        await context?.close().catch(() => undefined);
         await browser.close().catch(() => undefined);
     }
 }

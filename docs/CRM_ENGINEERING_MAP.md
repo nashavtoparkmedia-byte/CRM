@@ -35,10 +35,12 @@ The reconciler also reuses stored Fleet `created_date` evidence for legacy Drive
 that optional field. Verified against candidate `b2977cfac7fb1d9ef792244ced553c7194350886`.
 Partial update 2026-11-29: F-27 YFS sessions are enrolled from the Owner's existing persistent
 Playwright login with `enroll:session`, encrypted into `Account.storageStateEncrypted`, then admitted by the
-read-only `verify:session` park-scope probe before `Account.ACTIVE`. The state is consumed by both Fleet checks
-and driver-actions. Missing, unreadable, expired, or ambiguous active sessions fail closed to `NEED_REAUTH`;
-no driver-action path falls back to an unbound `.bot_profile`. The verifier was tested with synthetic observations;
-no provider login was performed.
+read-only `verify:session` park-scope probe before `Account.ACTIVE`. The verifier requires structured affirmative
+capability evidence from an allowlisted Fleet park endpoint (HTML, URL and reflected `park_id` are insufficient)
+and persists the exact normalized scope in `Account.verifiedParkIds`. Driver-actions re-check the requested park
+against that scope before opening provider pages. Missing, unreadable, expired, malformed, or ambiguous active
+sessions fail closed to `NEED_REAUTH`; no driver-action path falls back to an unbound `.bot_profile`. The verifier
+and scope guards were tested with synthetic observations; no provider login was performed.
 
 # YOKO CRM — Engineering Map
 

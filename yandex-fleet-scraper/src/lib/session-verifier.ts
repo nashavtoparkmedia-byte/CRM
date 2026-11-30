@@ -2,6 +2,7 @@ export type FleetParkProof = {
     parkId: string;
     displayName: string;
     capabilityKey: string;
+    endpointPath: string;
 };
 
 export type FleetVerificationObservation = {
@@ -12,6 +13,8 @@ export type FleetVerificationObservation = {
     parkProof: FleetParkProof | null;
     /** Positive authenticated Fleet UI signal, not merely a non-error page. */
     authenticatedUiMarker: boolean;
+    /** Exact provider endpoint that supplied the structured proof. */
+    providerEndpointPath: string | null;
 };
 
 export type FleetVerificationResult =
@@ -58,11 +61,56 @@ export function evaluateFleetVerification(
         return { ok: false, reason: `Fleet page did not positively prove access to expected park ${expectedParkId}.` };
     }
 
+    if (!observation.providerEndpointPath || !isAllowedFleetParkEndpoint(observation.providerEndpointPath)) {
+        return { ok: false, reason: 'Fleet verification did not receive proof from the allowlisted park-access endpoint.' };
+    }
+
+    if (observation.parkProof.endpointPath !== observation.providerEndpointPath) {
+        return { ok: false, reason: 'Fleet park proof is not bound to the observed provider endpoint.' };
+    }
+
     return { ok: true };
 }
 
-const CAPABILITY_KEYS = ['capabilities', 'permissions', 'roles', 'drivers', 'contractors', 'entities'];
+const CAPABILITY_KEYS = ['capabilities', 'permissions', 'roles'];
 const DISPLAY_KEYS = ['name', 'title', 'park_name', 'parkName'];
+const PARK_ENDPOINT_PATH = /^\/api\/(?:v1\/)?parks(?:\/(?:access|scope|list))?$/u;
+const AFFIRMATIVE_CAPABILITY = /^(?:read[_:-]?)?(?:drivers?|contractors?|fleet|park)(?:[_:-]?(?:read|view|list|access))?$/iu;
+
+export function isAllowedFleetParkEndpoint(pathname: string): boolean {
+    return PARK_ENDPOINT_PATH.test(pathname);
+}
+
+function hasAffirmativeCapability(candidate: unknown): boolean {
+    if (candidate === true) return true;
+    if (typeof candidate === 'string') return AFFIRMATIVE_CAPABILITY.test(candidate.trim()) && !/denied|none|false|forbidden/i.test(candidate);
+    if (Array.isArray(candidate)) return candidate.some(item => typeof item === 'string' && hasAffirmativeCapability(item));
+    if (!candidate || typeof candidate !== 'object') return false;
+    return Object.entries(candidate as Record<string, unknown>).some(([key, value]) => (
+        AFFIRMATIVE_CAPABILITY.test(key) && hasAffirmativeCapability(value)
+    ));
+}
+
+function proofCandidates(payload: unknown): unknown[] {
+    if (!payload || typeof payload !== 'object') return [];
+    const root = payload as Record<string, unknown>;
+    const candidates: unknown[] = [];
+    for (const key of ['park', 'parks']) {
+        const value = root[key];
+        if (Array.isArray(value)) candidates.push(...value);
+        else if (value && typeof value === 'object') candidates.push(value);
+    }
+    if (root.data && typeof root.data === 'object') {
+        const data = root.data as Record<string, unknown>;
+        for (const key of ['park', 'parks']) {
+            const value = data[key];
+            if (Array.isArray(value)) candidates.push(...value);
+            else if (value && typeof value === 'object') candidates.push(value);
+        }
+    }
+    if (root.park_id !== undefined || root.parkId !== undefined) candidates.push(root);
+    return candidates;
+}
 
 /**
  * Extract positive park access evidence from a provider JSON response.
@@ -70,17 +118,10 @@ const DISPLAY_KEYS = ['name', 'title', 'park_name', 'parkName'];
  * insufficient: the same object must carry a display name and a capability
  * field supplied by the provider.
  */
-export function extractFleetParkProof(payload: unknown, expectedParkId: string): FleetParkProof | null {
-    const visit = (value: unknown): FleetParkProof | null => {
-        if (Array.isArray(value)) {
-            for (const item of value) {
-                const found = visit(item);
-                if (found) return found;
-            }
-            return null;
-        }
-        if (!value || typeof value !== 'object') return null;
-
+export function extractFleetParkProof(payload: unknown, expectedParkId: string, endpointPath = '/api/parks'): FleetParkProof | null {
+    if (!isAllowedFleetParkEndpoint(endpointPath)) return null;
+    for (const value of proofCandidates(payload)) {
+        if (!value || typeof value !== 'object') continue;
         const record = value as Record<string, unknown>;
         const parkId = typeof record.park_id === 'string'
             ? record.park_id
@@ -90,27 +131,13 @@ export function extractFleetParkProof(payload: unknown, expectedParkId: string):
         const displayName = DISPLAY_KEYS
             .map(key => record[key])
             .find(candidate => typeof candidate === 'string' && candidate.trim().length >= 2) as string | undefined;
-        const capabilityKey = CAPABILITY_KEYS.find(key => {
-            const candidate = record[key];
-            return Array.isArray(candidate)
-                ? candidate.length > 0
-                : typeof candidate === 'string'
-                    ? candidate.trim().length > 0
-                    : Boolean(candidate && typeof candidate === 'object');
-        });
+        const capabilityKey = CAPABILITY_KEYS.find(key => hasAffirmativeCapability(record[key]));
 
         if (parkId === expectedParkId && displayName && capabilityKey) {
-            return { parkId, displayName: displayName.trim(), capabilityKey };
+            return { parkId, displayName: displayName.trim(), capabilityKey, endpointPath };
         }
-
-        for (const child of Object.values(record)) {
-            const found = visit(child);
-            if (found) return found;
-        }
-        return null;
-    };
-
-    return visit(payload);
+    }
+    return null;
 }
 
 export function parseExpectedParkIds(raw: string | undefined): string[] {
@@ -124,4 +151,19 @@ export function parseExpectedParkIds(raw: string | undefined): string[] {
         throw new Error('YFS_EXPECTED_PARK_IDS contains an invalid park identifier.');
     }
     return [...new Set(ids)];
+}
+
+export function serializeVerifiedParkIds(ids: string[]): string {
+    return JSON.stringify([...new Set(ids)].sort());
+}
+
+export function parseVerifiedParkIds(raw: string | null | undefined): string[] {
+    if (!raw) return [];
+    try {
+        const value = JSON.parse(raw);
+        if (!Array.isArray(value) || value.length === 0 || value.some(id => typeof id !== 'string')) return [];
+        return [...new Set(value)].sort();
+    } catch {
+        return [];
+    }
 }
