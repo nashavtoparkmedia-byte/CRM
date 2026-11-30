@@ -115,6 +115,86 @@ export async function POST(request: Request) {
 /** What a bot Driver action is authorized with: the exact Telegram → Driver link. */
 type BotDriverLinkAuthority = { driverId: string; target: string }
 
+type TrustedBotActionContext = {
+    providerEventId: string
+    providerUpdateId: string
+    providerMessageId: string | null
+    callbackQueryId: string | null
+}
+
+function exactTrustedBotActionContext(payload: unknown): TrustedBotActionContext | null {
+    const record = payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? payload as Record<string, unknown>
+        : {}
+    const providerEventId = typeof record.providerEventId === 'string' ? record.providerEventId.trim() : ''
+    const providerUpdateId = typeof record.providerUpdateId === 'string' ? record.providerUpdateId.trim() : ''
+    const providerMessageId = typeof record.providerMessageId === 'string' ? record.providerMessageId.trim() : ''
+    const callbackQueryId = typeof record.callbackQueryId === 'string' ? record.callbackQueryId.trim() : ''
+    if (!providerEventId || !providerUpdateId || !/^\d+$/.test(providerUpdateId)) return null
+    if (providerEventId !== `update:${providerUpdateId}`) return null
+    if (providerMessageId && !/^\d+$/.test(providerMessageId)) return null
+    if (!providerMessageId && !callbackQueryId) return null
+    return {
+        providerEventId,
+        providerUpdateId,
+        providerMessageId: providerMessageId || null,
+        callbackQueryId: callbackQueryId || null,
+    }
+}
+
+function telegramProviderEventExternalId(providerAccountId: string, providerPeerId: string, providerEventId: string): string {
+    return [
+        'telegram',
+        encodeURIComponent(providerAccountId),
+        encodeURIComponent(providerPeerId),
+        encodeURIComponent(providerEventId),
+    ].join(':')
+}
+
+/**
+ * The action context is accepted only after the CRM's own Telegram ingress has
+ * durably recorded this exact provider event. Shared BOT_CRM_SECRET proves
+ * the bot runtime, while this server-issued event record binds the action to
+ * the Telegram peer that supplied it.
+ */
+async function hasTrustedBotActionContext(
+    payload: unknown,
+    input: { providerAccountId: string; telegramId: bigint },
+): Promise<boolean> {
+    const context = exactTrustedBotActionContext(payload)
+    if (!context) return false
+    try {
+        const externalId = telegramProviderEventExternalId(
+            input.providerAccountId,
+            input.telegramId.toString(),
+            context.providerEventId,
+        )
+        const message = await prisma.message.findFirst({
+            where: { channel: 'telegram', externalId },
+            select: { metadata: true },
+        })
+        const metadata = message?.metadata && typeof message.metadata === 'object' && !Array.isArray(message.metadata)
+            ? message.metadata as Record<string, unknown>
+            : null
+        if (!metadata) return false
+        if (String(metadata.providerAccountId || '') !== input.providerAccountId) return false
+        if (String(metadata.providerPeerId || '') !== input.telegramId.toString()) return false
+        if (String(metadata.providerEventId || '') !== context.providerEventId) return false
+        if (String(metadata.providerUpdateId || '') !== context.providerUpdateId) return false
+        if (context.providerMessageId !== null
+            && String(metadata.providerMessageId || '') !== context.providerMessageId) return false
+        if (context.callbackQueryId !== null
+            && String(metadata.callbackQueryId || '') !== context.callbackQueryId) return false
+        return true
+    } catch (error: unknown) {
+        console.warn(
+            '[driver-bot] Trusted Telegram action context rejected:',
+            error instanceof Error ? error.message : String(error),
+        )
+        return false
+    }
+}
+
 /**
  * The one implementation of current Telegram Driver authority for bot actions.
  * Returns the link proof, or null when the Bot runtime transport or the exact
@@ -263,7 +343,6 @@ async function handleCheckLink(payload: any) {
         telegramId: telegramIdBigInt,
     })
     if (authorityFailure) return authorityFailure
-
     let driverName = mapping.username || null
     let carInfo: string | null = null
 
@@ -1505,6 +1584,12 @@ async function handleSearchCarByPlate(payload: any) {
         telegramId: telegramIdBigInt,
     })
     if (authorityFailure) return authorityFailure
+    const providerAccountId = typeof payload?.providerAccountId === 'string'
+        ? payload.providerAccountId.trim()
+        : ''
+    if (!await hasTrustedBotActionContext(payload, { providerAccountId, telegramId: telegramIdBigInt })) {
+        return NextResponse.json({ error: 'DRIVER_TELEGRAM_CURRENT_AUTHORITY_REQUIRED' }, { status: 409 })
+    }
 
     // Use driver's activeParkId if telegramId provided
     const deadline = providerDeadline()
@@ -1515,8 +1600,12 @@ async function handleSearchCarByPlate(payload: any) {
     }
     if (mapping.activeParkId) {
         connection = await getYandexConnectionCredentialsV1(undefined, mapping.activeParkId)
+        if (!connection || String(connection.parkId) !== String(mapping.activeParkId)) {
+            return NextResponse.json({ error: 'Yandex connection for selected park is unavailable' }, { status: 503 })
+        }
+    } else {
+        connection = await getYandexConnectionCredentialsV1()
     }
-    if (!connection) connection = await getYandexConnectionCredentialsV1()
     if (!connection) return NextResponse.json({ error: 'No Yandex connection' }, { status: 503 })
 
     const prefix = platePrefix.toUpperCase().replace(/\s/g, '')
