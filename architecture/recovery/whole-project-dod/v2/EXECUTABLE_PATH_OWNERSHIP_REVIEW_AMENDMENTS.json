@@ -5172,7 +5172,7 @@
           "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
           "previous_source_sha256": "16f19853d44186122beebe09e77ca3019eed9f67e84412a7db404fd4f6991732",
           "current_source_sha256": "47b65d7561f17bbbedda83a70c82957c2db8e53158436c51883d543d704fceb6",
-          "review_decision": "APPROVED_SECURITY_REPAIR_SOURCE_HASH_REBIND",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
           "review_rationale": "The source change is limited to the reviewed car-search authority boundary: it requires a server-recorded Telegram provider event bound to the requested peer and removes the selected-park cross-connection fallback. Negative tests cover a valid-secret caller selecting another linked Telegram id and missing or mismatched selected-park credentials; no ownership, lifecycle, migration, or public contract changes are introduced."
         }
       ],
