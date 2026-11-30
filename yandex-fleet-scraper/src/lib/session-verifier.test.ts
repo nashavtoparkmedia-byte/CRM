@@ -21,7 +21,7 @@ describe('Fleet provider session admission', () => {
         ['provider failure', { ...valid, status: 503 }],
         ['empty SPA', { ...valid, bodyText: '', authenticatedUiMarker: false, parkProof: null }],
         ['missing expected park proof', { ...valid, parkProof: null }],
-        ['wrong park proof', { ...valid, parkProof: { parkId: 'park-2', displayName: 'Other', capabilityKey: 'drivers' } }],
+        ['wrong park proof', { ...valid, parkProof: { parkId: 'park-2', displayName: 'Other', capabilityKey: 'drivers', endpointPath: '/api/parks' } }],
         ['missing authenticated UI marker', { ...valid, authenticatedUiMarker: false }],
         ['unbound provider endpoint', { ...valid, providerEndpointPath: '/api/unrelated' }],
         ['unbound proof endpoint', { ...valid, parkProof: { ...valid.parkProof, endpointPath: '/api/v1/parks' } }],

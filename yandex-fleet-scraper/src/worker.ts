@@ -401,8 +401,9 @@ export async function processCheck(job: Job) {
         if (context) {
             try {
                 const pages = context.pages();
-                if (pages.length > 0) {
-                    await saveErrorArtifacts(checkId, pages[0], `Error_Trace_${e.message}`);
+                const page = pages[0];
+                if (page) {
+                    await saveErrorArtifacts(checkId, page, `Error_Trace_${e.message}`);
                 }
             } catch (ignore) { }
         }
@@ -1072,7 +1073,7 @@ const CANCEL_REASONS = [
 ];
 
 function randomCancelReason(): string {
-    return CANCEL_REASONS[Math.floor(Math.random() * CANCEL_REASONS.length)];
+    return CANCEL_REASONS[Math.floor(Math.random() * CANCEL_REASONS.length)] ?? 'Не удалось определить причину отмены.';
 }
 
 async function processCancelOrder(job: DriverActionJob) {

@@ -1,6 +1,6 @@
 {
   "generated_from": "architecture/contexts/v1/final-dependency-source.json",
-  "source_sha256": "7f953e9ee4c936ade84e817b1534a975307a127c541d65ff4a82b13875c70b3a",
+  "source_sha256": "c66f76a2041c138aa7ab514ce33b71a012fe1dd67213271a9f0d5033adb63306",
   "schema": "yoko.crm.final-dependency-current.v1",
   "summary": {
     "architecture_findings": 0,
