@@ -1290,6 +1290,31 @@ function summarize(sites, parseFindings, inventory) {
   }
 }
 
+// Maintenance write lifecycle is an exact reviewed capability property. Keep
+// the surface inventory stable (it is an ownership authority) while enriching
+// operational write analysis from the same reviewed capability registry that
+// authorizes the write site. A surface-level classification still wins when
+// present; duplicate reviewed entries with conflicting lifecycle values fail
+// closed instead of being guessed.
+export function applyReviewedMaintenanceLifecycles(surfaces, reviewedCapabilityRegistry) {
+  const byPath = new Map()
+  for (const capability of reviewedCapabilityRegistry?.capabilities ?? []) {
+    const sourcePath = capability?.source?.path
+    const lifecycle = capability?.lifecycle
+    if (typeof sourcePath !== 'string' || typeof lifecycle !== 'string') continue
+    const existing = byPath.get(sourcePath)
+    if (existing && existing !== lifecycle) {
+      throw new Error(`conflicting reviewed maintenance lifecycles for ${sourcePath}`)
+    }
+    byPath.set(sourcePath, lifecycle)
+  }
+  return surfaces.map((surface) => {
+    if (surface.maintenance_lifecycle !== undefined) return surface
+    const lifecycle = byPath.get(surface.path)
+    return lifecycle === undefined ? surface : { ...surface, maintenance_lifecycle: lifecycle }
+  })
+}
+
 export async function analyzeRepository(repositoryRoot, options = {}) {
   const registry = options.registry ?? null
   const [inventory, gitIdentity] = await Promise.all([
@@ -1299,6 +1324,10 @@ export async function analyzeRepository(repositoryRoot, options = {}) {
   const moduleRules = await loadJson(repositoryRoot, 'architecture/evidence/v1/module-rules.json')
   const ownershipRules = await loadJson(repositoryRoot, 'architecture/evidence/v1/ownership-rules.json')
   const contextIndex = await loadJson(repositoryRoot, 'architecture/contexts/v1/context-index.json')
+  const reviewedMaintenanceCapabilities = await loadJson(
+    repositoryRoot,
+    'architecture/recovery/whole-project-dod/v2/ACTIVE_MAINTENANCE_CAPABILITY_REVIEW_20260813.json',
+  )
   const architecturePolicy = await loadJson(repositoryRoot, 'architecture/enforcement/v1/policy.json')
   const manifests = await Promise.all(contextIndex.contexts.map((entry) => loadJson(repositoryRoot, entry.path)))
   const manifestAmendments = await Promise.all((architecturePolicy.manifest_amendments ?? []).map((entry) => (
@@ -1331,7 +1360,8 @@ export async function analyzeRepository(repositoryRoot, options = {}) {
       architecture.tableSymbols.set(match[1].toLowerCase(), match[2].toLowerCase())
     }
   }
-  const bounded = await analyzeSurfacesBounded(inventory.surfaces, repositoryRoot, architecture, options)
+  const analyzedSurfaces = applyReviewedMaintenanceLifecycles(inventory.surfaces, reviewedMaintenanceCapabilities)
+  const bounded = await analyzeSurfacesBounded(analyzedSurfaces, repositoryRoot, architecture, options)
   const sites = bounded.results.flatMap((result) => result.sites)
   const parseFindings = bounded.results.flatMap((result) => result.parse_findings)
 
