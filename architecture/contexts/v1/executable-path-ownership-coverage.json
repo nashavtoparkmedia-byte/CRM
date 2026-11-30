@@ -108,8 +108,8 @@
     }
   ],
   "source": {
-    "tracked_executable_surfaces": 2904,
-    "tracked_inventory_sha256": "c505dafb723ba4986f3089949d07e433f4b2d7ab60be9c1377339106c6e88184"
+    "tracked_executable_surfaces": 2910,
+    "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514"
   },
   "governed_exclusions": [
     {
@@ -281,10 +281,10 @@
       "review_artifact": "architecture/recovery/whole-project-dod/v2/LIFECYCLE_SURFACE_CLASSIFICATION_REGISTRY.json"
     }
   ],
-  "coverage_sha256": "d9dc27fede41896b33f1caf5512bcbabc2069273983fcb550c011fb988ca7d68",
+  "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52",
   "summary": {
-    "tracked_executable_surfaces": 2904,
-    "context_owned_paths": 1629,
+    "tracked_executable_surfaces": 2910,
+    "context_owned_paths": 1635,
     "governed_exclusion_paths": 1275
   },
   "reviewed_exact_inventory_materialization": {
@@ -292,11 +292,11 @@
     "decision_registry_sha256": "3141b3f5d77acb81e3e4f6736ac51b2ceb5d8e2500a12ebe5dc9328faff5e132",
     "baseline_coverage_path": "architecture/recovery/whole-project-dod/v2/EXECUTABLE_PATH_OWNERSHIP_COVERAGE_BASELINE_2108.json",
     "baseline_coverage_sha256": "bd7df022d08734ec500336907c4c1dadc6c6ac3c7f3df23c1df0d307a4cdfb29",
-    "tracked_inventory_sha256": "c505dafb723ba4986f3089949d07e433f4b2d7ab60be9c1377339106c6e88184",
+    "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
     "exact_inventory_change_count": 4,
     "reviewed_assignment_count": 316,
     "amendments_path": "architecture/recovery/whole-project-dod/v2/EXECUTABLE_PATH_OWNERSHIP_REVIEW_AMENDMENTS.json",
-    "amendments_sha256": "da2bbf1df965f7feef53fd0680c019b4cbbbc2ddcc87dd4daec7d5c0e2d0cf4c",
-    "amendment_count": 63
+    "amendments_sha256": "e03ad483da5ab4f17c459311ddad8bdd67c97c6bd385483308a1e3058ff7fc87",
+    "amendment_count": 64
   }
 }
