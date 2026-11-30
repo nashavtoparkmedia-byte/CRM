@@ -894,6 +894,14 @@ Driver), and the configured Bot transport
 transaction under the Contacts ownership lock. Driver actions arriving through
 `G/app/api/webhooks/bot/route.ts` use the same person proof and prove the
 calling Bot transport against configuration, not against `Chat` metadata.
+The read-only `search_car_by_plate` action additionally requires the exact
+provider event persisted by the Telegram ingress for that peer, update and
+message/callback tuple. The bot carries this server-recorded event context from
+the live update; CRM rejects missing, mismatched, future or older-than-ten-
+minutes evidence. Exact replay is intentionally read-only and bounded by that
+TTL, while every provider mutation keeps its existing immediate authority
+recheck. This event-context rule is an extension of the Telegram action
+boundary, not a second identity or credential source.
 On the bot page (`G/app/settings/integrations/bot/BotPageClient.tsx`) a person
 the authority does not yet accept is confirmed through F-03, not in this flow:
 `G/app/api/bot-users/route.ts` exposes the pending chat's Contact
