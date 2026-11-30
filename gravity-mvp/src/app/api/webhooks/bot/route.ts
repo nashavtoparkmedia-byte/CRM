@@ -1489,16 +1489,32 @@ async function handleSearchCarByPlate(payload: any) {
         return NextResponse.json({ error: 'platePrefix must be at least 3 characters' }, { status: 400 })
     }
 
+    // Car search is part of the linked driver's car-management flow.  The
+    // shared BOT_CRM_SECRET authenticates the bot runtime, but it does not
+    // prove which Telegram account is asking.  Re-read the exact
+    // Telegram→Driver link before selecting a park or querying its fleet
+    // catalogue, just as the subsequent car mutation already does.
+    if (!telegramId) {
+        return NextResponse.json({ error: 'Missing telegramId' }, { status: 400 })
+    }
+    const telegramIdBigInt = BigInt(telegramId)
+    const mapping = await prisma.driverTelegram.findFirst({ where: { telegramId: telegramIdBigInt } })
+    if (!mapping?.driverId) return NextResponse.json({ error: 'NOT_LINKED' }, { status: 404 })
+    const authorityFailure = await requireCurrentBotDriverAuthority(payload, {
+        driverId: mapping.driverId,
+        telegramId: telegramIdBigInt,
+    })
+    if (authorityFailure) return authorityFailure
+
     // Use driver's activeParkId if telegramId provided
     const deadline = providerDeadline()
     let connection = null
-    let searchLink: { telegramId: string; driverId: string } | null = null
-    if (telegramId) {
-        const mapping = await prisma.driverTelegram.findFirst({ where: { telegramId: BigInt(telegramId) } })
-        if (mapping?.driverId) searchLink = { telegramId: BigInt(telegramId).toString(), driverId: mapping.driverId }
-        if (mapping?.activeParkId) {
-            connection = await getYandexConnectionCredentialsV1(undefined, mapping.activeParkId)
-        }
+    const searchLink: { telegramId: string; driverId: string } = {
+        telegramId: telegramIdBigInt.toString(),
+        driverId: mapping.driverId,
+    }
+    if (mapping.activeParkId) {
+        connection = await getYandexConnectionCredentialsV1(undefined, mapping.activeParkId)
     }
     if (!connection) connection = await getYandexConnectionCredentialsV1()
     if (!connection) return NextResponse.json({ error: 'No Yandex connection' }, { status: 503 })

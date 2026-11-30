@@ -458,6 +458,7 @@ describe('driver-bot current Telegram authority', () => {
     const mutationCases = [
         ['check_link', { telegramId: '123456' }],
         ['change_limit', { telegramId: '123456', limitValue: 5_000 }],
+        ['search_car_by_plate', { telegramId: '123456', platePrefix: 'ACAR' }],
         ['update_driver_car', { telegramId: '123456', carId: 'car-1' }],
         ['get_order_price', { telegramId: '123456' }],
         ['poll_driver_action', { telegramId: '123456', taskId: 'task-1' }],
@@ -518,6 +519,16 @@ describe('driver-bot current Telegram authority', () => {
             expect(mocks.compensationPilotSubmit).not.toHaveBeenCalled()
         },
     )
+
+    test('search_car_by_plate refuses a missing Telegram identity before selecting a park', async () => {
+        const response = await POST(actionRequest('search_car_by_plate', { platePrefix: 'ACAR' }))
+
+        expect(response.status).toBe(400)
+        await expect(response.json()).resolves.toEqual({ error: 'Missing telegramId' })
+        expect(mocks.findDriverTelegramFirst).not.toHaveBeenCalled()
+        expect(mocks.getYandexConnectionCredentials).not.toHaveBeenCalled()
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
 
     test.each(mutationCases.flatMap(([action, payload]) => [
         [action, 'relinked to another Driver', payload, { driverId: 'driver-2' }],
