@@ -122,6 +122,13 @@ type TrustedBotActionContext = {
     callbackQueryId: string | null
 }
 
+// The bot forwards each Telegram update before its scene handler runs. An
+// action context is therefore short-lived evidence for that update, not a
+// reusable bearer credential. Car search itself is read-only and replay-safe,
+// but an old event must never remain an authority forever.
+const TRUSTED_BOT_ACTION_CONTEXT_TTL_MS = 10 * 60 * 1000
+const TRUSTED_BOT_ACTION_CONTEXT_FUTURE_SKEW_MS = 60 * 1000
+
 function exactTrustedBotActionContext(payload: unknown): TrustedBotActionContext | null {
     const record = payload && typeof payload === 'object' && !Array.isArray(payload)
         ? payload as Record<string, unknown>
@@ -171,8 +178,13 @@ async function hasTrustedBotActionContext(
         )
         const message = await prisma.message.findFirst({
             where: { channel: 'telegram', externalId },
-            select: { metadata: true },
+            select: { metadata: true, sentAt: true },
         })
+        if (!(message?.sentAt instanceof Date)) return false
+        const ageMs = Date.now() - message.sentAt.getTime()
+        if (!Number.isFinite(ageMs)
+            || ageMs > TRUSTED_BOT_ACTION_CONTEXT_TTL_MS
+            || ageMs < -TRUSTED_BOT_ACTION_CONTEXT_FUTURE_SKEW_MS) return false
         const metadata = message?.metadata && typeof message.metadata === 'object' && !Array.isArray(message.metadata)
             ? message.metadata as Record<string, unknown>
             : null

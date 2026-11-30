@@ -113,6 +113,7 @@ function mockTrustedActionContext() {
                 providerUpdateId: '100',
                 providerMessageId: '1',
             },
+            sentAt: new Date(),
         }
     })
 }
@@ -164,6 +165,7 @@ describe('driver-bot generic phone ingress', () => {
                     providerUpdateId: '100',
                     providerMessageId: '1',
                 },
+                sentAt: new Date(),
             }
         })
         mocks.recordBotUserProfile.mockResolvedValue({ recorded: true })
@@ -602,6 +604,85 @@ describe('driver-bot current Telegram authority', () => {
         expect(mocks.getYandexConnectionCredentials).toHaveBeenCalledWith(undefined, 'park-1')
         expect(mocks.getYandexConnectionCredentials).toHaveBeenCalledTimes(1)
         expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
+
+    test('search_car_by_plate refuses a stale provider event', async () => {
+        mocks.findMessage.mockResolvedValue({
+            metadata: {
+                providerAccountId: '8447212640',
+                providerPeerId: '123456',
+                providerEventId: 'update:100',
+                providerUpdateId: '100',
+                providerMessageId: '1',
+            },
+            sentAt: new Date(Date.now() - 11 * 60 * 1000),
+        })
+
+        const response = await POST(actionRequest('search_car_by_plate', {
+            platePrefix: 'ACAR',
+            telegramId: '123456',
+            providerAccountId: '8447212640',
+            connectionId: BOT_CONNECTION,
+            ...TRUSTED_ACTION_CONTEXT,
+        }))
+
+        expect(response.status).toBe(409)
+        expect(mocks.getYandexConnectionCredentials).not.toHaveBeenCalled()
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
+
+    test('search_car_by_plate refuses provider-event metadata mismatch', async () => {
+        mocks.findMessage.mockResolvedValue({
+            metadata: {
+                providerAccountId: '8447212640',
+                providerPeerId: '123456',
+                providerEventId: 'update:100',
+                providerUpdateId: '100',
+                providerMessageId: '2',
+            },
+            sentAt: new Date(),
+        })
+
+        const response = await POST(actionRequest('search_car_by_plate', {
+            platePrefix: 'ACAR',
+            telegramId: '123456',
+            providerAccountId: '8447212640',
+            connectionId: BOT_CONNECTION,
+            ...TRUSTED_ACTION_CONTEXT,
+        }))
+
+        expect(response.status).toBe(409)
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
+
+    test('exact replay of a fresh event remains read-only and bounded', async () => {
+        mocks.getYandexConnectionCredentials.mockResolvedValue({
+            clid: 'clid-1',
+            apiKey: 'api-key-1',
+            parkId: 'park-1',
+        })
+        mocks.providerFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({ cars: [], total: 0 }),
+        })
+        const payload = {
+            platePrefix: 'ACAR',
+            telegramId: '123456',
+            providerAccountId: '8447212640',
+            connectionId: BOT_CONNECTION,
+            ...TRUSTED_ACTION_CONTEXT,
+        }
+
+        const first = await POST(actionRequest('search_car_by_plate', payload))
+        const replay = await POST(actionRequest('search_car_by_plate', payload))
+
+        expect(first.status).toBe(200)
+        expect(replay.status).toBe(200)
+        // Search is intentionally read-only; replay cannot create a Driver,
+        // link, order, or provider mutation. The stale-event TTL above bounds
+        // how long this safe read context remains usable.
+        expect(mocks.providerFetch).toHaveBeenCalledTimes(2)
     })
 
     test.each(mutationCases.flatMap(([action, payload]) => [
