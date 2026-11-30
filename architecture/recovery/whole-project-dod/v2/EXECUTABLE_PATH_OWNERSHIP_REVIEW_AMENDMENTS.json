@@ -5069,6 +5069,36 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "yfs-auth-park-admission-e9e0ebad-20261130",
+      "reviewed_at": "2026-11-30T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_YFS_AUTH_CONTRACT_FINAL_REVIEW",
+      "reason": "The YFS Auth Contract adds six executable Fleet Operations source surfaces under the existing yandex-fleet-scraper/src ownership boundary: encrypted session-state validation, provider park verification, enrollment and verification scripts, and their focused tests. The reviewed source adds no service boundary, foreign write, credential authority or new exclusion. The two operational scripts are explicitly classified in the lifecycle registry; the four application/test surfaces remain within the existing Fleet Operations manifest. This amendment records the exact denominator extension and does not grant activation or provider mutation authority.",
+      "predecessor": {
+        "tracked_executable_surfaces": 2904,
+        "tracked_inventory_sha256": "c505dafb723ba4986f3089949d07e433f4b2d7ab60be9c1377339106c6e88184",
+        "coverage_sha256": "d9dc27fede41896b33f1caf5512bcbabc2069273983fcb550c011fb988ca7d68"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 6,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
