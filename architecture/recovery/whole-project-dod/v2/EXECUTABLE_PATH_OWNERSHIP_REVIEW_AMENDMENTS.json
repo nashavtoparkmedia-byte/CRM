@@ -5143,6 +5143,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-car-search-trusted-event-rebind-3fbe0c27-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_RESTORE_FINAL_SECURITY_INTEGRATION_ADMISSION",
+      "reason": "The cumulative Security review found that the car-search action accepted a caller-selected Telegram id and could fall back to another park's connection. The bounded repair binds search to the exact Telegram provider event already persisted by the CRM ingress, carries that event context from the live bot update, and fails closed when the selected park connection is absent or mismatched. Ownership, lifecycle, public contracts, credential authority, and mutation semantics remain unchanged; this amendment records only the reviewed source fingerprint transition.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The preceding Telegram car-search authority rebind is preserved; this amendment extends its exact fingerprint chain after the independent Security findings were repaired."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "16f19853d44186122beebe09e77ca3019eed9f67e84412a7db404fd4f6991732",
+          "current_source_sha256": "47b65d7561f17bbbedda83a70c82957c2db8e53158436c51883d543d704fceb6",
+          "review_decision": "APPROVED_SECURITY_REPAIR_SOURCE_HASH_REBIND",
+          "review_rationale": "The source change is limited to the reviewed car-search authority boundary: it requires a server-recorded Telegram provider event bound to the requested peer and removes the selected-park cross-connection fallback. Negative tests cover a valid-secret caller selecting another linked Telegram id and missing or mismatched selected-park credentials; no ownership, lifecycle, migration, or public contract changes are introduced."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
