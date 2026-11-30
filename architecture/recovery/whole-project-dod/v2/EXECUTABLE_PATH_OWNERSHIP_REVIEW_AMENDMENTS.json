@@ -5187,6 +5187,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-car-search-event-ttl-rebind-d2072630-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_RESTORE_AUTONOMOUS_COMPLETION",
+      "reason": "The independent Security review required a bounded lifetime for the server-recorded car-search event context. The repair adds a ten-minute freshness window with a small future-skew allowance, explicitly documents that exact replay is read-only and safe, and adds stale, metadata-mismatch and replay tests. Ownership, lifecycle, contracts and provider mutation boundaries remain unchanged; this is an exact source fingerprint rebind only.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The prior trusted-event repair and its source rebind remain immutable; this amendment extends the exact fingerprint chain for the TTL/negative-test repair."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "47b65d7561f17bbbedda83a70c82957c2db8e53158436c51883d543d704fceb6",
+          "current_source_sha256": "7c11582067b1f3af9be29c49df34a9df6edfd746bf8b21ffcc8116324e0a1298",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The source change only bounds the already reviewed server-recorded Telegram event context and proves exact replay is read-only. It adds no ownership, lifecycle, migration, credential or public contract capability and preserves fail-closed behavior for stale and mismatched events."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
