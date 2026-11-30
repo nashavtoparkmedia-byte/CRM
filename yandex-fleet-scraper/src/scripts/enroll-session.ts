@@ -1,0 +1,63 @@
+import 'dotenv/config';
+import path from 'path';
+import { PrismaClient } from '@prisma/client';
+import { chromium } from 'playwright-extra';
+import stealthPlugin from 'puppeteer-extra-plugin-stealth';
+import { encryptFleetStorageState } from '../lib/session-state.js';
+
+chromium.use(stealthPlugin());
+
+/**
+ * Bind the Owner-approved persistent Fleet login to one YFS Account.
+ *
+ * The browser profile is created by `npm run login`; this command captures its
+ * Playwright state and encrypts it with STORAGESTATE_ENC_KEY. Enrollment alone
+ * never marks the Account ACTIVE: a separate read-only provider verification
+ * must prove the configured park scope first. No password or session material
+ * is printed.
+ */
+const prisma = new PrismaClient();
+
+async function main(): Promise<void> {
+    const accountId = process.env.YFS_ACCOUNT_ID?.trim();
+    if (!accountId) throw new Error('YFS_ACCOUNT_ID is required.');
+
+    const profileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile');
+    const account = await prisma.account.findUnique({ where: { id: accountId }, select: { id: true } });
+    if (!account) throw new Error('YFS account was not found.');
+
+    const context = await chromium.launchPersistentContext(profileDir, {
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox'],
+    });
+
+    try {
+        const state = await context.storageState();
+        if (state.cookies.length === 0 && state.origins.every(origin => origin.localStorage.length === 0)) {
+            throw new Error('No persisted Fleet session found; complete npm run login before enrollment.');
+        }
+        const encrypted = encryptFleetStorageState(state);
+        await prisma.account.update({
+            where: { id: account.id },
+            data: {
+                storageStateEncrypted: encrypted,
+                storageStateUpdatedAt: new Date(),
+                storageStateVerifiedAt: null,
+                verifiedParkIds: null,
+                state: 'NEED_REAUTH',
+                failureStreak: 0,
+                healthScore: 100,
+            },
+        });
+        console.log('Fleet session enrolled; provider verification is required before activation.');
+    } finally {
+        await context.close().catch(() => undefined);
+    }
+}
+
+main()
+    .catch((error: unknown) => {
+        console.error(error instanceof Error ? error.message : 'Fleet session enrollment failed.');
+        process.exitCode = 1;
+    })
+    .finally(() => prisma.$disconnect());

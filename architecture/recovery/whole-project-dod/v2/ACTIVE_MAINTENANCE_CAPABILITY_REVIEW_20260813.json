@@ -136,7 +136,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/heal-account.ts",
-        "source_sha256": "3f2458de5018230a8ee9ece84026d0b22856b41ba5e42efc7bb156da43568f4a",
+        "source_sha256": "fab7814aedb8613cd8d45cdd0d6e8eef8b03eb3dd41b4ae3a771371ae575fe02",
         "entrypoint": "direct tsx invocation of the exact script",
         "site_signatures": ["e612b01af0e81e264b6971606630a77fc9f05b9eea363a99394c0883d66ae087"]
       },
@@ -155,9 +155,9 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/heal-account.ts",
-        "source_sha256": "3f2458de5018230a8ee9ece84026d0b22856b41ba5e42efc7bb156da43568f4a",
+        "source_sha256": "fab7814aedb8613cd8d45cdd0d6e8eef8b03eb3dd41b4ae3a771371ae575fe02",
         "entrypoint": "direct tsx invocation of the exact script",
-        "site_signatures": ["471ffbd6e25a65d5ec8f22324ad15e16b2d16ce6c8e9bc40baf8cde0b5a2d7cc"]
+        "site_signatures": ["b021886a63e35bec84da0922c09e11e7aee42716b21bf357c2ef133df32eee1a"]
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
@@ -174,7 +174,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/heal-account.ts",
-        "source_sha256": "3f2458de5018230a8ee9ece84026d0b22856b41ba5e42efc7bb156da43568f4a",
+        "source_sha256": "fab7814aedb8613cd8d45cdd0d6e8eef8b03eb3dd41b4ae3a771371ae575fe02",
         "entrypoint": "direct tsx invocation of the exact script",
         "site_signatures": ["49b065b542d96b5a3066df557bef14efd66d5519872ebe51737ae8f6b25e602c"]
       },
@@ -184,6 +184,63 @@
       "functional_owner": "fleet_operations",
       "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["check"], "operations": ["deleteMany"] },
       "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking the exact recovery script" },
+      "recurring": false,
+      "cross_domain": false
+    },
+    {
+      "capability_id": "mmc.reviewed.v1.fleet_operations.enroll_scraper_session",
+      "status": "APPROVED",
+      "approved": true,
+      "source": {
+        "path": "yandex-fleet-scraper/src/scripts/enroll-session.ts",
+        "source_sha256": "b19258d7cabe6463ee56c1ff9cd30fc2ef6eb096ce2666b445ec846ac3ea043c",
+        "entrypoint": "direct tsx invocation of the exact session-enrollment script",
+        "site_signatures": ["d781b4a47d20da3fdc45d1274218bc8380eccf6339e7cccb60d91eee52b7738d"]
+      },
+      "lifecycle": "RECOVERY",
+      "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
+      "lifecycle_evidence": "The exact script persists the Owner-provided Playwright storage state, clears prior provider verification and leaves the account NEED_REAUTH until the separate verify:session admission succeeds.",
+      "functional_owner": "fleet_operations",
+      "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["update"] },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper enroll:session" },
+      "recurring": false,
+      "cross_domain": false
+    },
+    {
+      "capability_id": "mmc.reviewed.v1.fleet_operations.verify_scraper_session",
+      "status": "APPROVED",
+      "approved": true,
+      "source": {
+        "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+        "source_sha256": "6f43390e99a816026d4031ffc550949ec0b0e4e1c000148fa0808df4bf4f9bf8",
+        "entrypoint": "direct tsx invocation of the exact provider-admission script",
+        "site_signatures": ["2231910ad603abeeef2f812832d31a9ccb049e551ccd02c17226ac3558f81a24"]
+      },
+      "lifecycle": "RECOVERY",
+      "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
+      "lifecycle_evidence": "The exact script records the provider admission result and verified park scope on Account only after the allowlisted Fleet JSON proof succeeds.",
+      "functional_owner": "fleet_operations",
+      "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["update"] },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session" },
+      "recurring": false,
+      "cross_domain": false
+    },
+    {
+      "capability_id": "mmc.reviewed.v1.fleet_operations.clear_failed_scraper_session",
+      "status": "APPROVED",
+      "approved": true,
+      "source": {
+        "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+        "source_sha256": "6f43390e99a816026d4031ffc550949ec0b0e4e1c000148fa0808df4bf4f9bf8",
+        "entrypoint": "direct tsx invocation of the exact provider-admission script",
+        "site_signatures": ["68bf92d7a018cf5b93697e272196457454173914f7352f783313bf5238b982b2"]
+      },
+      "lifecycle": "RECOVERY",
+      "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
+      "lifecycle_evidence": "The exact failure path clears stale Account verification and park scope so an invalid provider session cannot remain ACTIVE.",
+      "functional_owner": "fleet_operations",
+      "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["update"] },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session" },
       "recurring": false,
       "cross_domain": false
     }

@@ -33,6 +33,14 @@ Partial update 2026-11-26: F-26 manual Fleet sync starts the existing fenced run
 `SyncStatus` polling and a client refresh on terminal status; the request no longer holds the provider wait budget.
 The reconciler also reuses stored Fleet `created_date` evidence for legacy Driver rows when a later response omits
 that optional field. Verified against candidate `b2977cfac7fb1d9ef792244ced553c7194350886`.
+Partial update 2026-11-29: F-27 YFS sessions are enrolled from the Owner's existing persistent
+Playwright login with `enroll:session`, encrypted into `Account.storageStateEncrypted`, then admitted by the
+read-only `verify:session` park-scope probe before `Account.ACTIVE`. The verifier requires structured affirmative
+capability evidence from an allowlisted Fleet park endpoint (HTML, URL and reflected `park_id` are insufficient)
+and persists the exact normalized scope in `Account.verifiedParkIds`. Driver-actions re-check the requested park
+against that scope before opening provider pages. Missing, unreadable, expired, malformed, or ambiguous active
+sessions fail closed to `NEED_REAUTH`; no driver-action path falls back to an unbound `.bot_profile`. The verifier
+and scope guards were tested with synthetic observations; no provider login was performed.
 
 # YOKO CRM — Engineering Map
 
@@ -1222,12 +1230,19 @@ background execution, polls `SyncStatus`, and refreshes `/drivers` after success
 error. `upsertObservation` may derive `Driver.hiredAt` from the existing
 `fleetSource.sourceDates.createdDate` evidence when the provider omits `created_date`.
 
-**F-27 Scraper check**
+**F-27 Scraper check and enrolled YFS session**
 `POST G/app/api/monitoring/drivers/[id]/fleet-check/route.ts` (row lock on
 `Driver`) → `POST {scraper}/api/checks` (`yandex-fleet-scraper/src/api.ts`,
-idempotency key = BullMQ `jobId`) → `worker.ts` (Playwright) → `fireWebhook` to
+idempotency key = BullMQ `jobId`) → `worker.ts` (Playwright context seeded from
+the selected Account's encrypted storage state) → `fireWebhook` to
 `CRM_WEBHOOK_URL` → `POST G/app/api/monitoring/fleet-check/callback/route.ts` →
 `Driver` + `DriverEvent`.
+The Owner procedure is `npm run login`, then
+`YFS_ACCOUNT_ID=… npm run enroll:session`, then
+`YFS_ACCOUNT_ID=… YFS_EXPECTED_PARK_IDS=… npm run verify:session`, all with
+`STORAGESTATE_ENC_KEY`. Enrollment alone remains `NEED_REAUTH`; driver-actions
+use the same single ACTIVE admitted Account and fail closed on missing,
+ambiguous, or expired state.
 
 **F-28 Task creation**
 Manual / from a message: `createTask` (`G/app/tasks/actions.ts`) → `task.create`

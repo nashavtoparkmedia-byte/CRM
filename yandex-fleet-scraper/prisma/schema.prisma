@@ -14,6 +14,8 @@ model Account {
   proxyConfig           String?  // JSON
   storageStateEncrypted String?  // Encrypted Playwright storage state (cookies/localStorage)
   storageStateUpdatedAt DateTime?
+  storageStateVerifiedAt DateTime? // Read-only Fleet verification that authorizes ACTIVE
+  verifiedParkIds        String?   // Canonical JSON array; exact provider-admitted park scope
   lastSuccessAt         DateTime?
   lastFailureAt         DateTime?
   failureStreak         Int      @default(0)

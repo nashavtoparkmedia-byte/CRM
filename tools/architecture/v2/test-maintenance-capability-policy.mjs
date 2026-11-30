@@ -12,7 +12,7 @@ const reviewed = JSON.parse(readFileSync('architecture/recovery/whole-project-do
 assert.deepEqual(validateCapabilityRegistry(current), [])
 assert.equal(current.capabilities.filter(row => row.approved).length, 0)
 assert.deepEqual(validateCapabilityRegistry(reviewed), [])
-assert.equal(reviewed.capabilities.length, 11)
+assert.equal(reviewed.capabilities.length, 14)
 assert.equal(reviewed.capabilities.every(row => row.approved && row.status === 'APPROVED'), true)
 assert.equal(reviewed.capabilities.every(row => !row.source.path.includes('*') && row.source.site_signatures.every(signature => !signature.includes('*'))), true)
 const reviewedSignatures = reviewed.capabilities.flatMap(row => row.source.site_signatures)
@@ -30,7 +30,7 @@ const reviewedWrites = reviewed.capabilities.flatMap(row => row.source.site_sign
     operation,
   }))),
 ))
-assert.equal(reviewedWrites.length, 13)
+assert.equal(reviewedWrites.length, 16)
 for (const write of reviewedWrites) {
   assert.equal(authorizeMaintenanceWrite(reviewed, write), true)
   assert.equal(authorizeMaintenanceWrite(reviewed, { ...write, site_signature: `${write.site_signature}-unreviewed` }), false)

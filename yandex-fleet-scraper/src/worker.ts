@@ -1,10 +1,12 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { chromium } from 'playwright-extra';
-import type { Page, BrowserContext, Locator } from 'playwright';
+import type { Page, Browser, BrowserContext, Locator } from 'playwright';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { parseDriverHistory } from './lib/parser.js';
 import { scanFleetOrderRows, type LocatedOrder } from './lib/order-locator.js';
+import { decryptFleetStorageState } from './lib/session-state.js';
+import { isParkInVerifiedScope, parseVerifiedParkIds } from './lib/session-verifier.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { expect } from '@playwright/test';
@@ -24,6 +26,7 @@ const redis = createFleetRedisV1();
 
 const WATCHDOG_TIMEOUT_MS = 60000;
 const ARTIFACTS_DIR = path.join(process.cwd(), '.artifacts');
+const CHECK_PARK_ID = process.env.YANDEX_PARK_ID?.trim() || '3a23295d8d714c03b61a17a6fc86601b';
 
 fs.mkdir(ARTIFACTS_DIR, { recursive: true }).catch(console.error);
 
@@ -219,8 +222,15 @@ export async function processCheck(job: Job) {
     // ─────────────────────────────────────────────────────────────────────────
 
     const account = check.account;
-    if (account.state !== 'ACTIVE') {
+    const verifiedParkIds = parseVerifiedParkIds(account.verifiedParkIds);
+    if (account.state !== 'ACTIVE' || !account.storageStateVerifiedAt || !isParkInVerifiedScope(account.verifiedParkIds, CHECK_PARK_ID)) {
         const msg = `Account is in state ${account.state}`;
+        if (account.state === 'ACTIVE' && (!account.storageStateVerifiedAt || !verifiedParkIds.includes(CHECK_PARK_ID))) {
+            await prisma.account.update({
+                where: { id: account.id },
+                data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
+            });
+        }
         await failCheck(checkId, msg);
         throw new UnrecoverableError(msg);
     }
@@ -239,6 +249,7 @@ export async function processCheck(job: Job) {
         throw new Error(`Account ${account.id} is currently locked by another worker. Retrying...`);
     }
 
+    let browser: Browser | null = null;
     let context: BrowserContext | null = null;
     let watchdogTimer: NodeJS.Timeout;
 
@@ -251,10 +262,20 @@ export async function processCheck(job: Job) {
     });
 
     try {
-        const localUserDataDir = path.join(process.cwd(), '.bot_profile');
-        console.log(`[Worker][${checkId}] Launching browser with persistent profile: ${localUserDataDir}`);
+        console.log(`[Worker][${checkId}] Launching browser with enrolled account storage state`);
 
-        context = await chromium.launchPersistentContext(localUserDataDir, {
+        let storageState: ReturnType<typeof decryptFleetStorageState>;
+        try {
+            if (!account.storageStateEncrypted) throw new Error('missing storage state');
+            storageState = decryptFleetStorageState(account.storageStateEncrypted);
+        } catch {
+            const msg = 'NEED_REAUTH: account storage state is missing or unreadable';
+            await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null } });
+            await failCheck(checkId, msg, [], (check as any).metadata, jobCrmDriverId);
+            throw new UnrecoverableError(msg);
+        }
+
+        browser = await chromium.launch({
             headless: process.env.PLAYWRIGHT_HEADLESS !== 'false',
             args: [
                 '--disable-blink-features=AutomationControlled',
@@ -266,10 +287,20 @@ export async function processCheck(job: Job) {
                 '--ignore-certificate-errors',
                 '--lang=ru-RU',
             ],
-            locale: 'ru-RU',
-            viewport: null,
-            ignoreDefaultArgs: ['--enable-automation'],
         });
+        context = await browser.newContext({
+                storageState: storageState as any,
+                locale: 'ru-RU',
+                viewport: null,
+            }).catch(async () => {
+                await prisma.account.update({
+                    where: { id: account.id },
+                    data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
+                });
+                const msg = 'NEED_REAUTH: enrolled Fleet storage state is not accepted by Playwright';
+                await failCheck(checkId, msg, [], (check as any).metadata, jobCrmDriverId);
+                throw new UnrecoverableError(msg);
+            });
 
         await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
 
@@ -277,7 +308,7 @@ export async function processCheck(job: Job) {
 
         const executionPromise = (async () => {
             const p = page as Page; // TS workaround since page is captured in closure
-            const directTargetUrl = 'https://fleet.yandex.ru/contractors/scoring?park_id=3a23295d8d714c03b61a17a6fc86601b';
+            const directTargetUrl = `https://fleet.yandex.ru/contractors/scoring?park_id=${encodeURIComponent(CHECK_PARK_ID)}`;
 
             // ── STEP 1: Navigate & wait for search input ────────────────────────────
             const searchInput = await openScoringPage(p, checkId, directTargetUrl);
@@ -285,7 +316,7 @@ export async function processCheck(job: Job) {
             // ── Auth check ──────────────────────────────────────────────────────────
             if (p.url().includes('passport.yandex.ru') || p.url().includes('/login')) {
                 console.log(`[Worker][${checkId}] ⚠️ Session expired — redirected to login`);
-                await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH' } });
+                await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null } });
                 await takeStepScreenshot(p, checkId, 'err_reauth');
                 await failCheck(checkId, 'NEED_REAUTH', [], (check as any).metadata);
                 throw new UnrecoverableError('NEED_REAUTH');
@@ -380,8 +411,9 @@ export async function processCheck(job: Job) {
         if (context) {
             try {
                 const pages = context.pages();
-                if (pages.length > 0) {
-                    await saveErrorArtifacts(checkId, pages[0], `Error_Trace_${e.message}`);
+                const page = pages[0];
+                if (page) {
+                    await saveErrorArtifacts(checkId, page, `Error_Trace_${e.message}`);
                 }
             } catch (ignore) { }
         }
@@ -404,6 +436,7 @@ export async function processCheck(job: Job) {
 
         // Gracefully kill the chromium persistent profile so next background worker can lock it
         if (context) await context.close().catch(() => { });
+        if (browser) await browser.close().catch(() => { });
 
         const script = `
             if redis.call("get", KEYS[1]) == ARGV[1] then
@@ -484,9 +517,9 @@ async function failCheck(checkId: string, errorMsg: string, artifactPaths: strin
 // ─────────────────────────────────────────────────────────────────────────────
 // Driver-Actions processors (GET_PRICE / COMPLETE_ORDER / CANCEL_ORDER).
 //
-// All three reuse the same Chromium persistent profile (.bot_profile/) as
-// the legacy check-history worker — only one job runs at a time (concurrency
-// 1) because of the profile SingletonLock.
+// All three use the single enrolled YFS Account session. There is deliberately
+// no fallback to the legacy .bot_profile here: an unbound profile would bypass
+// Account lifecycle and make re-authentication impossible to enforce.
 //
 // Feature flags (yandex-fleet-scraper/.env):
 //   PRICE_MOCK=true                   — GET_PRICE returns mock data (default)
@@ -548,9 +581,33 @@ interface DriverActionJob {
     reason: string | null;
 }
 
-async function withDriverProfile<T>(fn: (page: Page) => Promise<T>): Promise<T> {
-    const userDataDir = path.join(process.cwd(), '.bot_profile');
-    const context = await chromium.launchPersistentContext(userDataDir, {
+async function withDriverProfile<T>(parkId: string, fn: (page: Page) => Promise<T>): Promise<T> {
+    const accounts = await prisma.account.findMany({
+        where: { state: 'ACTIVE', storageStateEncrypted: { not: null }, storageStateVerifiedAt: { not: null }, verifiedParkIds: { not: null } },
+        select: { id: true, storageStateEncrypted: true, verifiedParkIds: true },
+    });
+    if (accounts.length === 0) {
+        throw new Error('NEED_REAUTH: no active YFS account with enrolled storage state');
+    }
+    if (accounts.length > 1) {
+        throw new Error('AMBIGUOUS_ACTIVE_ACCOUNT: driver action requires exactly one active enrolled YFS account');
+    }
+
+    const account = accounts[0]!;
+    const verifiedParkIds = parseVerifiedParkIds(account.verifiedParkIds);
+    if (!verifiedParkIds.includes(parkId)) {
+        await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null } });
+        throw new Error('NEED_REAUTH: requested park is outside the provider-verified park scope');
+    }
+    let storageState: ReturnType<typeof decryptFleetStorageState>;
+    try {
+        storageState = decryptFleetStorageState(account.storageStateEncrypted!);
+    } catch {
+        await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null } });
+        throw new Error('NEED_REAUTH: active YFS account storage state is unreadable');
+    }
+
+    const browser = await chromium.launch({
         headless: process.env.PLAYWRIGHT_HEADLESS !== 'false',
         args: [
             '--disable-blink-features=AutomationControlled',
@@ -558,32 +615,25 @@ async function withDriverProfile<T>(fn: (page: Page) => Promise<T>): Promise<T> 
             '--start-maximized',
             '--lang=ru-RU',
         ],
-        locale: 'ru-RU',
-        viewport: null,
-        ignoreDefaultArgs: ['--enable-automation'],
     });
-    await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
-
-    // Import saved fleet.yandex.ru session cookies (uploaded via POST /api/fleet-cookies)
-    const cookiesPath = process.env.FLEET_COOKIES_PATH || '/app/data/fleet_cookies.json';
+    let context: BrowserContext | undefined;
     try {
-        const { readFileSync, existsSync } = await import('fs');
-        if (existsSync(cookiesPath)) {
-            const { cookies } = JSON.parse(readFileSync(cookiesPath, 'utf-8'));
-            if (Array.isArray(cookies) && cookies.length > 0) {
-                await context.addCookies(cookies);
-                console.log(`[withDriverProfile] loaded ${cookies.length} fleet cookies`);
-            }
-        }
-    } catch (e: any) {
-        console.warn(`[withDriverProfile] cookie load failed: ${e.message}`);
-    }
-
-    try {
+        context = await browser.newContext({
+            storageState: storageState as any,
+            locale: 'ru-RU',
+            viewport: null,
+        });
+        await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
         const page = context.pages()[0] ?? await context.newPage();
         return await fn(page);
+    } catch (error: any) {
+        if (!context || /NEED_REAUTH|passport\.yandex\.ru|\/login/i.test(error?.message || '')) {
+            await prisma.account.update({ where: { id: account.id }, data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null } });
+        }
+        throw error;
     } finally {
-        await context.close().catch(() => {});
+        if (context) await context.close().catch(() => {});
+        await browser.close().catch(() => {});
     }
 }
 
@@ -896,7 +946,7 @@ async function processGetPrice(job: DriverActionJob) {
         return;
     }
 
-    await withDriverProfile(async (page) => {
+    await withDriverProfile(parkId, async (page) => {
         // 1) Find active order via the proven /contractors/<id>/orders tab.
         const active = await locateActiveOrder(page, driverYandexId, parkId);
         if (!active) {
@@ -953,7 +1003,7 @@ async function processCompleteOrder(job: DriverActionJob) {
     const { taskId, driverYandexId, parkId } = job;
     const liveEnabled = envFlag('COMPLETE_ORDER_LIVE_ENABLED', false);
 
-    await withDriverProfile(async (page) => {
+    await withDriverProfile(parkId, async (page) => {
         const active = await locateActiveOrder(page, driverYandexId, parkId);
         if (!active) {
             await patchDriverActionState(taskId, {
@@ -1033,7 +1083,7 @@ const CANCEL_REASONS = [
 ];
 
 function randomCancelReason(): string {
-    return CANCEL_REASONS[Math.floor(Math.random() * CANCEL_REASONS.length)];
+    return CANCEL_REASONS[Math.floor(Math.random() * CANCEL_REASONS.length)] ?? 'Не удалось определить причину отмены.';
 }
 
 async function processCancelOrder(job: DriverActionJob) {
@@ -1043,7 +1093,7 @@ async function processCancelOrder(job: DriverActionJob) {
     // Set CANCEL_ORDER_SCREENSHOT_PROBE=true to enable without actually confirming.
     const screenshotProbe = envFlag('CANCEL_ORDER_SCREENSHOT_PROBE', false);
 
-    await withDriverProfile(async (page) => {
+    await withDriverProfile(parkId, async (page) => {
         const active = await locateActiveOrder(page, driverYandexId, parkId);
         if (!active) {
             await patchDriverActionState(taskId, {

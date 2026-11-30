@@ -7,6 +7,8 @@
     "start:api": "tsx src/api.ts",
     "start:worker": "tsx src/worker.ts",
     "login": "tsx src/scripts/login.ts",
+    "enroll:session": "tsx src/scripts/enroll-session.ts",
+    "verify:session": "tsx src/scripts/verify-session.ts",
     "probe:driver-actions": "tsx src/scripts/probe-driver-actions.ts",
     "probe:driver-actions-cdp": "tsx src/scripts/probe-driver-actions-cdp.ts",
     "import:chrome-cookies": "tsx src/scripts/import-chrome-cookies.ts",

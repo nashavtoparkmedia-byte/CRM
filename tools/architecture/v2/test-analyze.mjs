@@ -10,6 +10,7 @@ import { PassThrough } from 'node:stream'
 
 import {
   analyzeJavaScriptSurfaceIsolated,
+  applyReviewedMaintenanceLifecycles,
   isolatedExecutionOptions,
   javascriptDatabaseCommandSites,
   mixedDatabaseCommandSinks,
@@ -18,6 +19,29 @@ import {
 } from './analyze.mjs'
 import { classifyTrackedSurface } from './tracked-surface-inventory.mjs'
 import { analyzePrismaWriteSites } from './write-analyzer.mjs'
+
+const reviewedLifecycleSurface = { path: 'yandex-fleet-scraper/src/scripts/enroll-session.ts', lifecycle: 'OPERATIONAL_SCRIPT' }
+assert.equal(
+  applyReviewedMaintenanceLifecycles([reviewedLifecycleSurface], {
+    capabilities: [{ source: { path: reviewedLifecycleSurface.path }, lifecycle: 'RECOVERY' }],
+  })[0].maintenance_lifecycle,
+  'RECOVERY',
+)
+assert.equal(
+  applyReviewedMaintenanceLifecycles([{ ...reviewedLifecycleSurface, maintenance_lifecycle: 'CLEANUP' }], {
+    capabilities: [{ source: { path: reviewedLifecycleSurface.path }, lifecycle: 'RECOVERY' }],
+  })[0].maintenance_lifecycle,
+  'CLEANUP',
+)
+assert.throws(
+  () => applyReviewedMaintenanceLifecycles([reviewedLifecycleSurface], {
+    capabilities: [
+      { source: { path: reviewedLifecycleSurface.path }, lifecycle: 'RECOVERY' },
+      { source: { path: reviewedLifecycleSurface.path }, lifecycle: 'CLEANUP' },
+    ],
+  }),
+  /conflicting reviewed maintenance lifecycles/u,
+)
 
 const shellSurface = { path: 'scripts/reconcile.sh' }
 const shell = String.raw`#!/usr/bin/env bash
