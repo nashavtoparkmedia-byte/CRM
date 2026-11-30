@@ -6,7 +6,7 @@ import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { parseDriverHistory } from './lib/parser.js';
 import { scanFleetOrderRows, type LocatedOrder } from './lib/order-locator.js';
 import { decryptFleetStorageState } from './lib/session-state.js';
-import { parseVerifiedParkIds } from './lib/session-verifier.js';
+import { isParkInVerifiedScope, parseVerifiedParkIds } from './lib/session-verifier.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { expect } from '@playwright/test';
@@ -26,6 +26,7 @@ const redis = createFleetRedisV1();
 
 const WATCHDOG_TIMEOUT_MS = 60000;
 const ARTIFACTS_DIR = path.join(process.cwd(), '.artifacts');
+const CHECK_PARK_ID = process.env.YANDEX_PARK_ID?.trim() || '3a23295d8d714c03b61a17a6fc86601b';
 
 fs.mkdir(ARTIFACTS_DIR, { recursive: true }).catch(console.error);
 
@@ -221,9 +222,10 @@ export async function processCheck(job: Job) {
     // ─────────────────────────────────────────────────────────────────────────
 
     const account = check.account;
-    if (account.state !== 'ACTIVE' || !account.storageStateVerifiedAt) {
+    const verifiedParkIds = parseVerifiedParkIds(account.verifiedParkIds);
+    if (account.state !== 'ACTIVE' || !account.storageStateVerifiedAt || !isParkInVerifiedScope(account.verifiedParkIds, CHECK_PARK_ID)) {
         const msg = `Account is in state ${account.state}`;
-        if (account.state === 'ACTIVE' && !account.storageStateVerifiedAt) {
+        if (account.state === 'ACTIVE' && (!account.storageStateVerifiedAt || !verifiedParkIds.includes(CHECK_PARK_ID))) {
             await prisma.account.update({
                 where: { id: account.id },
                 data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
@@ -287,10 +289,18 @@ export async function processCheck(job: Job) {
             ],
         });
         context = await browser.newContext({
-            storageState: storageState as any,
-            locale: 'ru-RU',
-            viewport: null,
-        });
+                storageState: storageState as any,
+                locale: 'ru-RU',
+                viewport: null,
+            }).catch(async () => {
+                await prisma.account.update({
+                    where: { id: account.id },
+                    data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
+                });
+                const msg = 'NEED_REAUTH: enrolled Fleet storage state is not accepted by Playwright';
+                await failCheck(checkId, msg, [], (check as any).metadata, jobCrmDriverId);
+                throw new UnrecoverableError(msg);
+            });
 
         await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
 
@@ -298,7 +308,7 @@ export async function processCheck(job: Job) {
 
         const executionPromise = (async () => {
             const p = page as Page; // TS workaround since page is captured in closure
-            const directTargetUrl = 'https://fleet.yandex.ru/contractors/scoring?park_id=3a23295d8d714c03b61a17a6fc86601b';
+            const directTargetUrl = `https://fleet.yandex.ru/contractors/scoring?park_id=${encodeURIComponent(CHECK_PARK_ID)}`;
 
             // ── STEP 1: Navigate & wait for search input ────────────────────────────
             const searchInput = await openScoringPage(p, checkId, directTargetUrl);

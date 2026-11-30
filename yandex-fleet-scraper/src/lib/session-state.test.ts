@@ -23,6 +23,7 @@ describe('Fleet encrypted session state', () => {
         expect(() => encryptFleetStorageState({ cookies: [{ value: 'missing-name' }] }, KEY)).toThrow('invalid cookie');
         expect(() => encryptFleetStorageState({ cookies: [], origins: [{ origin: 'https://fleet.yandex.ru', localStorage: [{ name: 'x' }] }] }, KEY)).toThrow('invalid origin');
         expect(() => encryptFleetStorageState({ cookies: [], origins: [{ origin: 'https://example.test', localStorage: [] }] }, KEY)).toThrow('invalid origin');
+        expect(() => encryptFleetStorageState({ cookies: [], origins: [{ origin: 'https://fleet.yandex.ru.evil.example', localStorage: [] }] }, KEY)).toThrow('invalid origin');
     });
 
     test('rejects tampering and a wrong key', () => {

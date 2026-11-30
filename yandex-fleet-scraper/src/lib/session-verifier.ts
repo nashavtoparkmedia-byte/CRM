@@ -167,3 +167,7 @@ export function parseVerifiedParkIds(raw: string | null | undefined): string[] {
         return [];
     }
 }
+
+export function isParkInVerifiedScope(raw: string | null | undefined, parkId: string): boolean {
+    return parseVerifiedParkIds(raw).includes(parkId);
+}

@@ -1,4 +1,4 @@
-import { evaluateFleetVerification, extractFleetParkProof, parseExpectedParkIds, parseVerifiedParkIds, serializeVerifiedParkIds } from './session-verifier.js';
+import { evaluateFleetVerification, extractFleetParkProof, isParkInVerifiedScope, parseExpectedParkIds, parseVerifiedParkIds, serializeVerifiedParkIds } from './session-verifier.js';
 
 describe('Fleet provider session admission', () => {
     const valid = {
@@ -52,5 +52,12 @@ describe('Fleet provider session admission', () => {
         expect(encoded).toBe('["park-1","park-2"]');
         expect(parseVerifiedParkIds(encoded)).toEqual(['park-1', 'park-2']);
         expect(parseVerifiedParkIds('["park-1",3]')).toEqual([]);
+    });
+
+    test('fails closed for missing, malformed, and wrong-park scopes', () => {
+        expect(isParkInVerifiedScope(null, 'park-1')).toBe(false);
+        expect(isParkInVerifiedScope('{"park-1":true}', 'park-1')).toBe(false);
+        expect(isParkInVerifiedScope('["park-2"]', 'park-1')).toBe(false);
+        expect(isParkInVerifiedScope('["park-1"]', 'park-1')).toBe(true);
     });
 });

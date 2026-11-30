@@ -31,7 +31,14 @@ function validateStorageState(value: unknown): FleetStorageState {
     for (const origin of state.origins ?? []) {
         if (!origin || typeof origin !== 'object') throw new Error('Fleet storage state contains an invalid origin.');
         const item = origin as Record<string, unknown>;
-        if (typeof item.origin !== 'string' || !item.origin.startsWith('https://fleet.yandex.ru')) {
+        if (typeof item.origin !== 'string') {
+            throw new Error('Fleet storage state contains an invalid origin.');
+        }
+        try {
+            if (new URL(item.origin).origin !== 'https://fleet.yandex.ru') {
+                throw new Error('Fleet storage state contains an invalid origin.');
+            }
+        } catch {
             throw new Error('Fleet storage state contains an invalid origin.');
         }
         if (!Array.isArray(item.localStorage) || item.localStorage.some(entry => (
