@@ -167,11 +167,11 @@
     },
     "final_dependency_current": {
       "path": "architecture/contexts/v1/final-dependency-current.json",
-      "sha256": "49b6671122dc41c8433c46778c264dd4a151fa9ff06b1698ffaa765b026d2db5"
+      "sha256": "dede31fe7f03878dddf7d64708e62cccf0c2ba06e7c3a83036f9ae65057020ca"
     },
     "final_dependency_source": {
       "path": "architecture/contexts/v1/final-dependency-source.json",
-      "sha256": "c96de7cbeb3f052c6924f0e971176a2cec602d9a541ca04c1c036e9d7f015fb1"
+      "sha256": "c66f76a2041c138aa7ab514ce33b71a012fe1dd67213271a9f0d5033adb63306"
     },
     "foreign_write_migration_plan": {
       "path": "architecture/contexts/v1/foreign-write-migration-plan.json",
