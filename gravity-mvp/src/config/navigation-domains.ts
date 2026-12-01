@@ -4,7 +4,7 @@ import {
     IdCard, Activity, Archive, Clock, UserCheck, AlertCircle,
     TrendingDown, Ban, Eye, MessageCircle, Bot, FileText,
     Timer, History, BarChart2, Phone, Smartphone, Key, CarFront, Link2,
-    Megaphone, Filter, PieChart, LucideIcon, Cpu, Sparkles, BookOpen,
+    Megaphone, Filter, PieChart, LucideIcon, Cpu, Sparkles, BookOpen, Banknote,
 } from "lucide-react";
 
 export type NavigationItem = {
@@ -58,6 +58,19 @@ export const DOMAINS: NavigationDomain[] = [
             { label: 'Карточки', href: '/drivers/cards', icon: IdCard, sectionKey: 'cards' },
             { label: 'Мониторинг', href: '/monitoring', icon: Activity, sectionKey: 'monitoring' },
             { label: 'Архив', href: '/drivers/archive', icon: Archive, sectionKey: 'archive' }
+        ]
+    },
+    {
+        key: 'compensation',
+        label: 'Компенсации',
+        icon: Banknote,
+        items: [
+            { label: 'Компенсация наличных', href: '/compensation', icon: Banknote, sectionKey: 'compensation' },
+            { label: 'Реферальная программа', href: '/compensation/referrals', icon: Gift, sectionKey: 'compensation_referrals' },
+            // Budget is rendered by the existing monthly compensation board;
+            // keep navigation on that canonical page instead of inventing a
+            // second budget route or source of truth.
+            { label: 'Бюджет', href: '/compensation?view=budget', icon: BarChart3, sectionKey: 'compensation_budget' },
         ]
     },
     {
