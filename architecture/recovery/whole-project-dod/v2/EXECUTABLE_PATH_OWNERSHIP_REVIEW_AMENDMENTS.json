@@ -5407,6 +5407,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "cash-referral-navigation-detail-route-rebind-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_CASH_REFERRAL_FINAL_PRODUCT_COMPLETION",
+      "reason": "The cumulative Security review found that an unsupported budget query on a compensation detail route could suppress the generic Cash entry after the Budget item was made exact-path. The bounded repair suppresses the generic Cash entry only on the exact compensation board pathname, preserving Cash context for detail routes. It changes no ownership, lifecycle, migration, credential, provider, authorization or write semantics; this append-only amendment records the exact Sidebar source fingerprint transition.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The prior Cash Budget exact-path rebind remains immutable; this amendment extends it with the reviewed detail-route query repair."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/components/Sidebar.tsx",
+          "previous_source_sha256": "c9938c6fc0f8a97ec5b743d0c94cf4082f9ff1ffd0fc12be43f19449503552d2",
+          "current_source_sha256": "4e0e4e15124a096b4ffbdd2067b99ee5e959d793544b3b0862b04f4293899561",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The repair adds only an exact pathname condition to the existing Budget query suppression and preserves the existing Cash route, identity, authorization and data-source behavior."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }

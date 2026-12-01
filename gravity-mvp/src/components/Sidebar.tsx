@@ -42,7 +42,7 @@ export function navigationItemIsActive(
     // The compensation board uses ?view=budget for its Budget entry. Keep the
     // unqualified board entry inactive only for that supported view; unrelated
     // or unknown query state must not hide navigation on other routes.
-    if (!query) return !(itemPath === '/compensation' && searchParams.get('view') === 'budget');
+    if (!query) return !(itemPath === '/compensation' && pathname === itemPath && searchParams.get('view') === 'budget');
 
     const expected = new URLSearchParams(query);
     for (const [key, value] of expected.entries()) {
