@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     findDrivers: vi.fn(),
     confirmedDriverCluster: vi.fn(),
     findChat: vi.fn(),
+    findMessage: vi.fn(),
     getYandexConnectionCredentials: vi.fn(),
     listYandexConnectionMetadata: vi.fn(),
     patchDriverTelegramLink: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock('@/lib/prisma', () => ({
             findMany: mocks.findDrivers,
         },
         chat: { findFirst: mocks.findChat },
+        message: { findFirst: mocks.findMessage },
     },
 }))
 
@@ -69,6 +71,12 @@ vi.mock('@/modules/telegram-channel/public/v1', () => ({
 const BOT_CONNECTION = 'driver-bot-primary'
 /** The single production MTProto personal-account transport. */
 const MTPROTO_CONNECTION = '1982527911'
+const TRUSTED_ACTION_CONTEXT = {
+    providerEventId: 'update:100',
+    providerUpdateId: '100',
+    providerMessageId: '1',
+    callbackQueryId: '',
+}
 
 vi.mock('@/modules/messaging/public/v1', () => ({
     sendMessageV1: mocks.sendMessage,
@@ -92,6 +100,23 @@ import { POST } from './route'
 
 const originalBotCrmSecret = process.env.BOT_CRM_SECRET
 const TEST_BOT_CRM_SECRET = 'unit-test-bot-crm-secret-long-enough-for-auth'
+
+function mockTrustedActionContext() {
+    mocks.findMessage.mockImplementation(async ({ where }: any) => {
+        const externalId = String(where?.externalId || '')
+        const peer = externalId.split(':')[2] || ''
+        return {
+            metadata: {
+                providerAccountId: '8447212640',
+                providerPeerId: decodeURIComponent(peer),
+                providerEventId: 'update:100',
+                providerUpdateId: '100',
+                providerMessageId: '1',
+            },
+            sentAt: new Date(),
+        }
+    })
+}
 
 afterEach(() => vi.unstubAllGlobals())
 afterAll(() => {
@@ -129,6 +154,20 @@ describe('driver-bot generic phone ingress', () => {
         mocks.findDrivers.mockResolvedValue([])
         mocks.upsertDriverTelegramLink.mockResolvedValue({ upserted: true })
         mocks.findChat.mockResolvedValue(null)
+        mocks.findMessage.mockImplementation(async ({ where }: any) => {
+            const externalId = String(where?.externalId || '')
+            const peer = externalId.split(':')[2] || ''
+            return {
+                metadata: {
+                    providerAccountId: '8447212640',
+                    providerPeerId: decodeURIComponent(peer),
+                    providerEventId: 'update:100',
+                    providerUpdateId: '100',
+                    providerMessageId: '1',
+                },
+                sentAt: new Date(),
+            }
+        })
         mocks.recordBotUserProfile.mockResolvedValue({ recorded: true })
         mocks.recordPendingBotLinkRequest.mockResolvedValue({ recorded: true })
         vi.stubGlobal('fetch', mocks.providerFetch)
@@ -458,6 +497,7 @@ describe('driver-bot current Telegram authority', () => {
     const mutationCases = [
         ['check_link', { telegramId: '123456' }],
         ['change_limit', { telegramId: '123456', limitValue: 5_000 }],
+        ['search_car_by_plate', { telegramId: '123456', platePrefix: 'ACAR' }],
         ['update_driver_car', { telegramId: '123456', carId: 'car-1' }],
         ['get_order_price', { telegramId: '123456' }],
         ['poll_driver_action', { telegramId: '123456', taskId: 'task-1' }],
@@ -494,6 +534,7 @@ describe('driver-bot current Telegram authority', () => {
             target: '123456',
         })
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mockTrustedActionContext()
         vi.stubGlobal('fetch', mocks.providerFetch)
     })
 
@@ -518,6 +559,131 @@ describe('driver-bot current Telegram authority', () => {
             expect(mocks.compensationPilotSubmit).not.toHaveBeenCalled()
         },
     )
+
+    test('search_car_by_plate refuses a missing Telegram identity before selecting a park', async () => {
+        const response = await POST(actionRequest('search_car_by_plate', { platePrefix: 'ACAR' }))
+
+        expect(response.status).toBe(400)
+        await expect(response.json()).resolves.toEqual({ error: 'Missing telegramId' })
+        expect(mocks.findDriverTelegramFirst).not.toHaveBeenCalled()
+        expect(mocks.getYandexConnectionCredentials).not.toHaveBeenCalled()
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
+
+    test('search_car_by_plate refuses a valid-secret caller selecting another linked Telegram id', async () => {
+        mocks.findMessage.mockResolvedValue(null)
+        const response = await POST(actionRequest('search_car_by_plate', {
+            platePrefix: 'ACAR',
+            telegramId: '999999',
+            providerAccountId: '8447212640',
+            connectionId: BOT_CONNECTION,
+            ...TRUSTED_ACTION_CONTEXT,
+        }))
+
+        expect(response.status).toBe(409)
+        await expect(response.json()).resolves.toEqual({
+            error: 'DRIVER_TELEGRAM_CURRENT_AUTHORITY_REQUIRED',
+        })
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
+
+    test.each([
+        ['missing selected-park connection', null],
+        ['mismatched selected-park connection', { clid: 'clid-other', apiKey: 'key-other', parkId: 'park-2' }],
+    ])('search_car_by_plate fails closed for %s without falling back to another park', async (_label, connection) => {
+        mocks.getYandexConnectionCredentials.mockResolvedValue(connection)
+        const response = await POST(actionRequest('search_car_by_plate', {
+            platePrefix: 'ACAR',
+            telegramId: '123456',
+            providerAccountId: '8447212640',
+            connectionId: BOT_CONNECTION,
+            ...TRUSTED_ACTION_CONTEXT,
+        }))
+
+        expect(response.status).toBe(503)
+        expect(mocks.getYandexConnectionCredentials).toHaveBeenCalledWith(undefined, 'park-1')
+        expect(mocks.getYandexConnectionCredentials).toHaveBeenCalledTimes(1)
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
+
+    test('search_car_by_plate refuses a stale provider event', async () => {
+        mocks.findMessage.mockResolvedValue({
+            metadata: {
+                providerAccountId: '8447212640',
+                providerPeerId: '123456',
+                providerEventId: 'update:100',
+                providerUpdateId: '100',
+                providerMessageId: '1',
+            },
+            sentAt: new Date(Date.now() - 11 * 60 * 1000),
+        })
+
+        const response = await POST(actionRequest('search_car_by_plate', {
+            platePrefix: 'ACAR',
+            telegramId: '123456',
+            providerAccountId: '8447212640',
+            connectionId: BOT_CONNECTION,
+            ...TRUSTED_ACTION_CONTEXT,
+        }))
+
+        expect(response.status).toBe(409)
+        expect(mocks.getYandexConnectionCredentials).not.toHaveBeenCalled()
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
+
+    test('search_car_by_plate refuses provider-event metadata mismatch', async () => {
+        mocks.findMessage.mockResolvedValue({
+            metadata: {
+                providerAccountId: '8447212640',
+                providerPeerId: '123456',
+                providerEventId: 'update:100',
+                providerUpdateId: '100',
+                providerMessageId: '2',
+            },
+            sentAt: new Date(),
+        })
+
+        const response = await POST(actionRequest('search_car_by_plate', {
+            platePrefix: 'ACAR',
+            telegramId: '123456',
+            providerAccountId: '8447212640',
+            connectionId: BOT_CONNECTION,
+            ...TRUSTED_ACTION_CONTEXT,
+        }))
+
+        expect(response.status).toBe(409)
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+    })
+
+    test('exact replay of a fresh event remains read-only and bounded', async () => {
+        mocks.getYandexConnectionCredentials.mockResolvedValue({
+            clid: 'clid-1',
+            apiKey: 'api-key-1',
+            parkId: 'park-1',
+        })
+        mocks.providerFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({ cars: [], total: 0 }),
+        })
+        const payload = {
+            platePrefix: 'ACAR',
+            telegramId: '123456',
+            providerAccountId: '8447212640',
+            connectionId: BOT_CONNECTION,
+            ...TRUSTED_ACTION_CONTEXT,
+        }
+
+        const first = await POST(actionRequest('search_car_by_plate', payload))
+        const replay = await POST(actionRequest('search_car_by_plate', payload))
+
+        expect(first.status).toBe(200)
+        expect(replay.status).toBe(200)
+        // Search is intentionally read-only; replay cannot create a Driver,
+        // link, order, or provider mutation. The stale-event TTL above bounds
+        // how long this safe read context remains usable.
+        expect(mocks.providerFetch).toHaveBeenCalledTimes(2)
+    })
 
     test.each(mutationCases.flatMap(([action, payload]) => [
         [action, 'relinked to another Driver', payload, { driverId: 'driver-2' }],
@@ -710,6 +876,7 @@ describe('driver-bot cash compensation pilot', () => {
             target: '123456',
         })
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mockTrustedActionContext()
         mocks.cashReferralAttachInvitee.mockResolvedValue(undefined)
         mocks.cashReferralCapture.mockResolvedValue({ status: 'recorded' })
         vi.stubGlobal('fetch', mocks.providerFetch)
@@ -1053,6 +1220,7 @@ describe('driver-bot Yandex profile id of a reconciled Driver', () => {
         })
         mocks.findDriverTelegram.mockResolvedValue({ driverId: 'driver-1' })
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mockTrustedActionContext()
         mocks.recordDriverAction.mockResolvedValue({ action: { id: 'action-1' } })
         // No provider connection: the fired-profile guard is skipped and the only
         // fetch of a driver action is the scraper enqueue.
@@ -1330,6 +1498,7 @@ describe('driver-bot acts only on the driver\'s own profile in its own park', ()
         process.env.BOT_CRM_SECRET = TEST_BOT_CRM_SECRET
         mocks.findDriverTelegram.mockResolvedValue({ driverId: 'driver-1' })
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mockTrustedActionContext()
         mocks.recordDriverAction.mockResolvedValue({ action: { id: 'action-1' } })
         mocks.findDriverByYandex.mockResolvedValue(null)
         mocks.getYandexConnectionCredentials.mockImplementation(async (_scope: unknown, parkId?: string) => ({
@@ -1677,6 +1846,7 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
         }))
         mocks.findDriverTelegram.mockImplementation(async () => ({ driverId: 'driver-1' }))
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mockTrustedActionContext()
         // Reads return copies, as the database would: a later change is never seen through an earlier read.
         mocks.findDriver.mockImplementation(async ({ where }: any) => {
             const found = drivers.find((candidate) => candidate.id === where.id)
@@ -1697,7 +1867,7 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
     })
 
     const act = (action: string, extra: Record<string, unknown> = {}) =>
-        POST(actionRequest(action, { telegramId: '123456', ...binding, ...extra }))
+        POST(actionRequest(action, { telegramId: '123456', ...binding, ...TRUSTED_ACTION_CONTEXT, ...extra }))
     const puts = () => calls.filter((call) => call.method === 'PUT')
     const touches = (profile: string) => calls.some((call) => call.url.includes(profile) || JSON.stringify(call.body ?? '').includes(profile))
     const scraperBodies = () => calls.filter((call) => call.url.endsWith('/api/driver-actions') && call.method === 'POST').map((call) => call.body)
@@ -2339,7 +2509,7 @@ describe('B4: every provider call is bounded and nothing changes after the bot g
     const calls = () => mocks.providerFetch.mock.calls.map(([url, init]: any[]) => `${init?.method ?? 'GET'} ${String(url)}`)
     const puts = () => calls().filter((call) => call.startsWith('PUT'))
     const act = (action: string, extra: Record<string, unknown> = {}) =>
-        POST(actionRequest(action, { telegramId, ...binding, ...extra }))
+        POST(actionRequest(action, { telegramId, ...binding, ...TRUSTED_ACTION_CONTEXT, ...extra }))
     /** Runs a request on fake timers to completion and returns it with the time it took. */
     async function timed(request: Promise<Response>) {
         const started = Date.now()
@@ -2362,6 +2532,7 @@ describe('B4: every provider call is bounded and nothing changes after the bot g
         mocks.findDriverTelegramFirst.mockImplementation(async () => mapping)
         mocks.findDriverTelegram.mockImplementation(async () => ({ driverId: String(mapping.driverId) }))
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mockTrustedActionContext()
         mocks.findDriver.mockResolvedValue({
             id: 'driver-1', fullName: 'Test Driver', phone: '+70000000000', yandexDriverId: `park-profile:${'9'.repeat(32)}`,
             externalDriverProfileId: PROFILE, externalParkId: 'park-1', externalPersonKey: 'vu:7000000000', contactId: 'contact-1',
@@ -2867,6 +3038,7 @@ describe('Owner scenarios: the simple Telegram → Driver link is the authority'
         // No Contact confirms this driver: the state of 43 of 47 production links.
         mocks.authorizeDriverTelegram.mockRejectedValue(new Error('DRIVER_TELEGRAM_CONFIRMED_MAIN_DRIVER_REQUIRED'))
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mockTrustedActionContext()
         mocks.findDriverByYandex.mockResolvedValue({ fullName: 'Иванов Иван', externalParkId: 'park-1' })
         mocks.findDriver.mockResolvedValue({ phone: '+79990001122', externalParkId: 'park-1', dismissedAt: null, yandexDriverId: 'a'.repeat(32), externalDriverProfileId: 'a'.repeat(32) })
         mocks.getYandexConnectionCredentials.mockResolvedValue({ clid: 'clid-1', apiKey: 'api-key-1', parkId: 'park-1', name: 'Yoko' })
@@ -2945,6 +3117,7 @@ describe('driver-bot cash referral', () => {
             chatId: 'chat-1', contactId: 'contact-1', contactIdentityId: 'identity-1', driverId: 'driver-1', target: '123456',
         })
         mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mockTrustedActionContext()
         mocks.cashReferralAttachInvitee.mockResolvedValue(undefined)
         mocks.cashReferralCapture.mockResolvedValue({ status: 'recorded' })
         vi.stubGlobal('fetch', mocks.providerFetch)

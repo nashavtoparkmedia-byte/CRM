@@ -5099,6 +5099,138 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-car-search-authority-rebind-0c5b5f9d-20261130",
+      "reviewed_at": "2026-11-30T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_RESTORE_FINAL_INTEGRATION_PRODUCTION_PREPARATION",
+      "reason": "The bounded Telegram authority repair changes only the already reviewed bot webhook consumer bytes: car catalogue search now re-reads the exact Telegram-to-Driver authority before selecting a park or using provider credentials. Ownership, lifecycle, provider boundary, public contracts, and mutation authority remain unchanged; this amendment records only the exact reviewed source-byte rebind.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The prior reviewed Telegram consumer rebind is preserved and this amendment extends its exact fingerprint chain without changing any semantic ownership decision."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "1ca4ebebf614984c57c07f5918eb0b9987d7a5f0c159869ccf84d5fcbdf93910",
+          "current_source_sha256": "16f19853d44186122beebe09e77ca3019eed9f67e84412a7db404fd4f6991732",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The repair adds the existing current Telegram-to-Driver authority check before car-catalogue access and preserves the fail-closed provider and park boundary. It changes no ownership, lifecycle, contract, credential authority, or mutation semantics; only the exact source fingerprint moves."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "telegram-car-search-trusted-event-rebind-3fbe0c27-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_RESTORE_FINAL_SECURITY_INTEGRATION_ADMISSION",
+      "reason": "The cumulative Security review found that the car-search action accepted a caller-selected Telegram id and could fall back to another park's connection. The bounded repair binds search to the exact Telegram provider event already persisted by the CRM ingress, carries that event context from the live bot update, and fails closed when the selected park connection is absent or mismatched. Ownership, lifecycle, public contracts, credential authority, and mutation semantics remain unchanged; this amendment records only the reviewed source fingerprint transition.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The preceding Telegram car-search authority rebind is preserved; this amendment extends its exact fingerprint chain after the independent Security findings were repaired."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "16f19853d44186122beebe09e77ca3019eed9f67e84412a7db404fd4f6991732",
+          "current_source_sha256": "47b65d7561f17bbbedda83a70c82957c2db8e53158436c51883d543d704fceb6",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The source change is limited to the reviewed car-search authority boundary: it requires a server-recorded Telegram provider event bound to the requested peer and removes the selected-park cross-connection fallback. Negative tests cover a valid-secret caller selecting another linked Telegram id and missing or mismatched selected-park credentials; no ownership, lifecycle, migration, or public contract changes are introduced."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "telegram-car-search-event-ttl-rebind-d2072630-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_RESTORE_AUTONOMOUS_COMPLETION",
+      "reason": "The independent Security review required a bounded lifetime for the server-recorded car-search event context. The repair adds a ten-minute freshness window with a small future-skew allowance, explicitly documents that exact replay is read-only and safe, and adds stale, metadata-mismatch and replay tests. Ownership, lifecycle, contracts and provider mutation boundaries remain unchanged; this is an exact source fingerprint rebind only.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The prior trusted-event repair and its source rebind remain immutable; this amendment extends the exact fingerprint chain for the TTL/negative-test repair."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "47b65d7561f17bbbedda83a70c82957c2db8e53158436c51883d543d704fceb6",
+          "current_source_sha256": "7c11582067b1f3af9be29c49df34a9df6edfd746bf8b21ffcc8116324e0a1298",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The source change only bounds the already reviewed server-recorded Telegram event context and proves exact replay is read-only. It adds no ownership, lifecycle, migration, credential or public contract capability and preserves fail-closed behavior for stale and mismatched events."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
