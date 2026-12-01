@@ -5319,6 +5319,94 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "cash-referral-navigation-query-scope-rebind-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_CASH_REFERRAL_FINAL_PRODUCT_COMPLETION",
+      "reason": "The cumulative Security review found that an arbitrary view query disabled unqualified navigation entries outside the Cash budget view. The bounded repair scopes the special query handling to /compensation?view=budget and preserves normal navigation for unknown or unrelated query state. It changes no ownership, lifecycle, migration, credential, provider, authorization or write semantics; this append-only amendment records the exact Sidebar source fingerprint transition.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The prior Cash active-item matcher rebind remains immutable; this amendment extends it with the reviewed query-scope repair."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/components/Sidebar.tsx",
+          "previous_source_sha256": "f744e5d579306e8a62750e60be83dfade2a9fd16a734a7aab41fbabdf85f4a80",
+          "current_source_sha256": "70d0143808a5a637fcf399b2bba8411797c2c13ada759db0db457a8c10f4999e",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The repair scopes the existing Budget query distinction to the canonical compensation route and leaves all other navigation query state unchanged. It changes no authorization, data authority, credential, lifecycle or write capability."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "cash-referral-navigation-budget-path-rebind-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_CASH_REFERRAL_FINAL_PRODUCT_COMPLETION",
+      "reason": "The cumulative Security review found that the query-qualified Budget item could match compensation detail descendants. The bounded repair requires query-qualified navigation hrefs to match the exact canonical pathname, preventing Budget from appearing active on detail routes. It changes no ownership, lifecycle, migration, credential, provider, authorization or write semantics; this append-only amendment records the exact Sidebar source fingerprint transition.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The prior Cash query-scope rebind remains immutable; this amendment extends it with the reviewed exact-path Budget repair."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/components/Sidebar.tsx",
+          "previous_source_sha256": "70d0143808a5a637fcf399b2bba8411797c2c13ada759db0db457a8c10f4999e",
+          "current_source_sha256": "c9938c6fc0f8a97ec5b743d0c94cf4082f9ff1ffd0fc12be43f19449503552d2",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The repair only makes the existing query-qualified Budget href exact-path, preserving the existing sibling selection and authorization behavior without adding any capability."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }

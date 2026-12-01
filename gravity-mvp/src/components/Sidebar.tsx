@@ -27,7 +27,7 @@ export function navigationItemIsActive(
     siblingHrefs: readonly NavigationHref[] = [],
 ): boolean {
     const [itemPath, query] = href.split('?', 2);
-    if (!pathMatches(itemPath, pathname)) return false;
+    if (query ? pathname !== itemPath : !pathMatches(itemPath, pathname)) return false;
 
     // Prefer the most specific sibling path. Without this guard, the generic
     // /compensation item remains active alongside /compensation/referrals.
@@ -40,8 +40,9 @@ export function navigationItemIsActive(
     if (hasMoreSpecificSibling) return false;
 
     // The compensation board uses ?view=budget for its Budget entry. Keep the
-    // unqualified board entry inactive while that supported view is selected.
-    if (!query) return searchParams.get('view') === null;
+    // unqualified board entry inactive only for that supported view; unrelated
+    // or unknown query state must not hide navigation on other routes.
+    if (!query) return !(itemPath === '/compensation' && searchParams.get('view') === 'budget');
 
     const expected = new URLSearchParams(query);
     for (const [key, value] of expected.entries()) {
