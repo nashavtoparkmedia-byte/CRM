@@ -5275,6 +5275,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "cash-referral-navigation-active-item-rebind-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_CASH_REFERRAL_FINAL_PRODUCT_COMPLETION",
+      "reason": "The cumulative Security review found that generic /compensation prefix matching could mark both Cash and Referral active on /compensation/referrals. The bounded repair makes sibling path selection most-specific while preserving existing query-state behavior. It changes no ownership, lifecycle, migration, credential, provider, authorization or write semantics; this append-only amendment records the exact Sidebar source fingerprint transition.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The prior Cash navigation source rebind remains immutable; this amendment extends it with the reviewed active-item matcher repair."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/components/Sidebar.tsx",
+          "previous_source_sha256": "a8d9d7ed91b3223911c616c352e7e5f75ef8c017abc5b7d4094005879038de02",
+          "current_source_sha256": "f744e5d579306e8a62750e60be83dfade2a9fd16a734a7aab41fbabdf85f4a80",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The repair only adds sibling-aware path matching and reuses the existing DOMAINS route list. It fixes mutually exclusive Cash/Referral/Budget selection without changing route authorization, data authority, credentials, lifecycle or write capability."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
