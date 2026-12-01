@@ -2,13 +2,33 @@
 
 import React, { useState, useEffect } from "react";
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { cn } from "@/infrastructure/ui/class-names";
 import { DOMAINS, NavigationDomain } from "@/config/navigation-domains";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/infrastructure/ui/tooltip";
 
+type SearchParamsReader = { get(name: string): string | null };
+
+/** Match a navigation href against the current route, including supported view state. */
+export function navigationItemIsActive(href: string, pathname: string, searchParams: SearchParamsReader): boolean {
+    const [itemPath, query] = href.split('?', 2);
+    const pathMatches = pathname === itemPath || (itemPath !== '/' && !!itemPath && pathname.startsWith(itemPath));
+    if (!pathMatches) return false;
+
+    // The compensation board uses ?view=budget for its Budget entry. Keep the
+    // unqualified board entry inactive while that supported view is selected.
+    if (!query) return searchParams.get('view') === null;
+
+    const expected = new URLSearchParams(query);
+    for (const [key, value] of expected.entries()) {
+        if (searchParams.get(key) !== value) return false;
+    }
+    return true;
+}
+
 export function Sidebar() {
     const pathname = usePathname();
+    const searchParams = useSearchParams();
     const router = useRouter();
     const [mounted, setMounted] = useState(false);
     
@@ -23,8 +43,8 @@ export function Sidebar() {
 
     const getCurrentDomain = () => {
         for (const domain of DOMAINS) {
-            const itemMatch = domain.items?.some(item => pathname === item.href || (item.href !== '/' && !!item.href && pathname.startsWith(item.href)));
-            const groupMatch = domain.groups?.some(group => group.items.some(item => pathname === item.href || (item.href !== '/' && !!item.href && pathname.startsWith(item.href))));
+            const itemMatch = domain.items?.some(item => navigationItemIsActive(item.href, pathname, searchParams));
+            const groupMatch = domain.groups?.some(group => group.items.some(item => navigationItemIsActive(item.href, pathname, searchParams)));
             if (itemMatch || groupMatch) {
                 return domain;
             }
@@ -243,7 +263,7 @@ export function Sidebar() {
                     <div className="flex-1 overflow-y-auto px-3 pb-6 space-y-0.5">
                         {/* Основные пункты (если есть) */}
                         {displayDomain.items?.map((item, i) => {
-                            const isItemActive = pathname === item.href || (item.href !== '/' && !!item.href && pathname.startsWith(item.href));
+                            const isItemActive = navigationItemIsActive(item.href, pathname, searchParams);
                             return (
                                 <Link
                                     key={item.href || i}
