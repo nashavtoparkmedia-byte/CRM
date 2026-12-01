@@ -296,7 +296,7 @@
     "exact_inventory_change_count": 4,
     "reviewed_assignment_count": 316,
     "amendments_path": "architecture/recovery/whole-project-dod/v2/EXECUTABLE_PATH_OWNERSHIP_REVIEW_AMENDMENTS.json",
-    "amendments_sha256": "b9b4fd9a364352d3695d303e4de1d36e0192af9f4bbfa2af9df6a4f8b6ebb684",
-    "amendment_count": 68
+    "amendments_sha256": "4024ad056daa1f4ed5346d41be69e2b1873c85a1e9182a290b06f5e5db18adae",
+    "amendment_count": 69
   }
 }
