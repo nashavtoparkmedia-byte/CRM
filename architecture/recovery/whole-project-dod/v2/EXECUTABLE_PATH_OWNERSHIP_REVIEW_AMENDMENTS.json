@@ -5231,6 +5231,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-official-api-driver-profile-rebind-85739af8-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_RESTORE_OFFICIAL_API_BUTTON_REPAIR",
+      "reason": "The bounded official-API button repair narrows car lookup to the exact selected Fleet driver profile, preventing an unbounded catalogue scan and its rate-limit failure while preserving existing authority, provider membership, mutation, credential, lifecycle, and ownership contracts. This append-only amendment records only the reviewed source fingerprint transition.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The preceding Telegram car-search event TTL rebind is preserved; this amendment extends its exact fingerprint chain for the bounded official-API lookup repair."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "7c11582067b1f3af9be29c49df34a9df6edfd746bf8b21ffcc8116324e0a1298",
+          "current_source_sha256": "0755d8fb4f8f5a52174928e6967078853d3a7f6a81c4cc692c9eb556cbaaa2da",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The source change only bounds the existing official-Yandex car lookup to the selected Fleet driver profile and fails closed on provider errors. It adds no ownership, lifecycle, credential, migration, public contract, or provider mutation capability; only the exact reviewed source fingerprint moves."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
