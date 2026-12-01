@@ -5231,6 +5231,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "cash-referral-navigation-source-rebind-20261201",
+      "reviewed_at": "2026-12-01T00:00:00Z",
+      "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_CASH_REFERRAL_FINAL_PRODUCT_COMPLETION",
+      "reason": "The Cash and Referral navigation change updates the already reviewed navigation-domains runtime source without changing its lifecycle, functional owner, governed exclusion, public contract, data authority, credential scope, or write capability. This append-only amendment records the exact source fingerprint transition required by the ownership authority.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_CASH_NAVIGATION_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "The prior reviewed executable ownership chain remains immutable; this amendment extends it with the exact navigation source fingerprint."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/config/navigation-domains.ts",
+          "previous_source_sha256": "c0241237871466d19a417973576f56cfbb1a122c5d12006cf5441b7f741ea609",
+          "current_source_sha256": "44cb24f0a405c1131919f39eff4c67d535fedd199f0bff709d367392ca81e35b",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The source adds the existing Cash, Referral and Budget navigation entries and imports only their existing icons. It changes no ownership, lifecycle, migration, credential, provider, authorization or write semantics; route targets remain existing canonical pages and the Budget view remains the existing monthly board."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
