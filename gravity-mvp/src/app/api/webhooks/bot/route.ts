@@ -443,7 +443,7 @@ async function handleCheckLink(payload: any) {
                 const carId = p.car_id
                 if (carId) {
                     console.log('[check_link] car_id from v2:', carId)
-                    const car = await findCarForDriverProfile(connection, yandexContractorId, carId, deadline)
+                    const car = await findCarById(connection, yandexContractorId, carId, deadline)
                     if (car) {
                         carInfo = `${car.brand || ''} ${car.model || ''} ${car.plate || ''}`.trim()
                         console.log('[check_link] found car:', carInfo)
@@ -491,7 +491,7 @@ async function handleCheckLink(payload: any) {
                                 if (matched) {
                                     const carId = matched.car?.id
                                     if (carId) {
-                                        const car = await findCarForDriverProfile(connection, matched.driver_profile?.id, carId, deadline)
+                                        const car = await findCarById(connection, matched.driver_profile?.id, carId, deadline)
                                         if (car) {
                                             carInfo = `${car.brand || ''} ${car.model || ''} ${car.plate || ''}`.trim()
                                             console.log('[check_link] phone-search fallback car:', carInfo)
@@ -832,7 +832,7 @@ function carFromOwnSearch(telegramId: string, linkDriverId: string, parkId: stri
 // Read one driver's car without scanning the whole park catalogue.  Yandex
 // ignores a car-id filter on cars/list; using the driver's profile filter keeps
 // this display path bounded and avoids rate-limit failures on large parks.
-async function findCarForDriverProfile(
+async function findCarById(
     connection: any,
     driverProfileId: string | null | undefined,
     carId: string,
@@ -864,7 +864,7 @@ async function findCarForDriverProfile(
             signal: providerSignal(deadline),
         })
         if (!res.ok) {
-            console.warn('[findCarForDriverProfile] Yandex status', res.status)
+            console.warn('[findCarById] Yandex status', res.status)
             return null
         }
         const data = await res.json()
@@ -879,7 +879,7 @@ async function findCarForDriverProfile(
             year: match.car.year,
         }
     } catch (error: unknown) {
-        console.warn('[findCarForDriverProfile] Yandex lookup failed:', error instanceof Error ? error.message : String(error))
+        console.warn('[findCarById] Yandex lookup failed:', error instanceof Error ? error.message : String(error))
         return null
     }
 }
