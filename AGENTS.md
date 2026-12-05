@@ -107,9 +107,20 @@ interaction, or a real business decision.
   commits, branch operations, and pushes.
 - Follow `docs/engineering/AUTONOMOUS_DELIVERY.md` and the repository skills
   without treating them or external execution state as architecture authority.
-- After pushing a candidate, record the exact remote HEAD, report
-  `PUSHED_WAITING_CI`, and stop model execution. Do not poll hosted CI from the
-  active turn.
+- After pushing a candidate, record the exact remote HEAD and emit the
+  `PUSHED_WAITING_CI` handoff. This is a bounded transition, not completion of
+  the engineering goal: continue independent work that does not depend on
+  hosted CI, but do not run a tight polling loop.
+- Hosted-CI observation is bounded to at most three status checks per resumed
+  turn, with at least 60 seconds between checks and a 15-minute wall-clock
+  budget. If the run is still non-terminal, preserve the exact HEAD, run URL or
+  id when known, last status and timestamp in the handoff, then yield for an
+  external resume. Never restart a run merely because observation timed out.
+- On resume, verify the repository, branch and exact HEAD before using CI
+  results. Only a result for that exact HEAD is authoritative. A terminal
+  failure returns to FIND → CLASSIFY → FIX → VERIFY; a terminal success allows
+  the next repository gate. This protocol adds no merge, deployment, provider,
+  billing, secret or foreign-PR authority.
 - Do not claim `COMPLETE` unless every gate required by the current stage has
   been proven.
 
