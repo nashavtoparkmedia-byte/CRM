@@ -434,11 +434,16 @@ async function handleCheckLink(payload: any) {
                 const parts = [fn.last_name, fn.first_name, fn.middle_name].filter(Boolean)
                 if (parts.length > 0) driverName = parts.join(' ')
 
-                // Car info — get car_id from v2, then fetch car details
+                // Car info — get car_id from v2, then fetch only this driver's
+                // profile from Fleet.  The cars/list endpoint ignores an id
+                // filter and requires paging the whole park catalogue; in
+                // production that turned a harmless display into a second
+                // page request and frequently hit HTTP 429.  The driver
+                // profile list is the supported narrow read for this case.
                 const carId = p.car_id
                 if (carId) {
                     console.log('[check_link] car_id from v2:', carId)
-                    const car = await findCarById(connection, carId, deadline)
+                    const car = await findCarById(connection, yandexContractorId, carId, deadline)
                     if (car) {
                         carInfo = `${car.brand || ''} ${car.model || ''} ${car.plate || ''}`.trim()
                         console.log('[check_link] found car:', carInfo)
@@ -486,7 +491,7 @@ async function handleCheckLink(payload: any) {
                                 if (matched) {
                                     const carId = matched.car?.id
                                     if (carId) {
-                                        const car = await findCarById(connection, carId, deadline)
+                                        const car = await findCarById(connection, matched.driver_profile?.id, carId, deadline)
                                         if (car) {
                                             carInfo = `${car.brand || ''} ${car.model || ''} ${car.plate || ''}`.trim()
                                             console.log('[check_link] phone-search fallback car:', carInfo)
@@ -824,10 +829,59 @@ function carFromOwnSearch(telegramId: string, linkDriverId: string, parkId: stri
     return memo.linkDriverId === linkDriverId && memo.parkId === parkId && memo.carIds.has(carId)
 }
 
-// Helper: find car by ID using paginated cars/list (same logic as getCarById in actions.ts)
-async function findCarById(connection: any, carId: string, deadline: ProviderDeadline = providerDeadline()) {
-    const lookup = await lookupParkCar(connection, carId, deadline)
-    return lookup.state === 'found' ? lookup.car : null
+// Read one driver's car without scanning the whole park catalogue.  Yandex
+// ignores a car-id filter on cars/list; using the driver's profile filter keeps
+// this display path bounded and avoids rate-limit failures on large parks.
+async function findCarById(
+    connection: any,
+    driverProfileId: string | null | undefined,
+    carId: string,
+    deadline: ProviderDeadline = providerDeadline(),
+) {
+    if (!driverProfileId || !carId) return null
+    try {
+        const res = await fetch('https://fleet-api.taxi.yandex.net/v1/parks/driver-profiles/list', {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+                'X-Client-ID': connection.clid,
+                'X-Api-Key': connection.apiKey,
+                'Accept-Language': 'ru',
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                query: {
+                    park: { id: connection.parkId },
+                    driver_profile: { id: [driverProfileId] },
+                },
+                fields: {
+                    driver_profile: ['id'],
+                    car: ['id', 'brand', 'model', 'color', 'year', 'number'],
+                },
+                limit: 1,
+                offset: 0,
+            }),
+            signal: providerSignal(deadline),
+        })
+        if (!res.ok) {
+            console.warn('[findCarById] Yandex status', res.status)
+            return null
+        }
+        const data = await res.json()
+        const match = (data?.driver_profiles || []).find((entry: any) =>
+            entry?.driver_profile?.id === driverProfileId && entry?.car?.id === carId)
+        if (!match?.car) return null
+        return {
+            brand: match.car.brand,
+            model: match.car.model,
+            plate: match.car.number,
+            color: match.car.color,
+            year: match.car.year,
+        }
+    } catch (error: unknown) {
+        console.warn('[findCarById] Yandex lookup failed:', error instanceof Error ? error.message : String(error))
+        return null
+    }
 }
 
 /**

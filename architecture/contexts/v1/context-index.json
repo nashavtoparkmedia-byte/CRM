@@ -159,7 +159,7 @@
     },
     "executable_path_ownership_coverage": {
       "path": "architecture/contexts/v1/executable-path-ownership-coverage.json",
-      "sha256": "9bb40f796738a726b6dbd32db8eab3bf52ea924aa90335f61c3d3329254df197"
+      "sha256": "3ced374f041c3e9dd00001528bb4c599555f74cdee6ba719972dd371224a3165"
     },
     "executable_path_ownership_current_dependencies": {
       "path": "architecture/contexts/v1/executable-path-ownership-current-dependencies.json",

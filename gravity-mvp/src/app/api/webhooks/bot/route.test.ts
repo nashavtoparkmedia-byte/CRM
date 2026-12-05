@@ -1306,12 +1306,22 @@ describe('driver-bot Yandex profile id of a reconciled Driver', () => {
         mocks.findDriver.mockResolvedValue({
             yandexDriverId: `park-profile:${'9'.repeat(32)}`, externalDriverProfileId: PROFILE, fullName: 'Test Driver',
         })
-        mocks.providerFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ person: {} }) })
+        mocks.providerFetch
+            .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ person: {}, car_id: 'car-1' }) })
+            .mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                json: async () => ({ driver_profiles: [{ driver_profile: { id: PROFILE }, car: { id: 'car-1', brand: 'Brand', model: 'Model', number: 'A000AA' } }] }),
+            })
 
         const response = await POST(actionRequest('check_link', { telegramId: '123456', ...binding }))
 
         await expect(response.json()).resolves.toMatchObject({ linked: true, driverId: 'driver-1' })
         expect(String(mocks.providerFetch.mock.calls[0][0])).toContain(`contractor_profile_id=${PROFILE}`)
+        expect(String(mocks.providerFetch.mock.calls[1][0])).toContain('/v1/parks/driver-profiles/list')
+        expect(JSON.parse(mocks.providerFetch.mock.calls[1][1].body)).toMatchObject({
+            query: { park: { id: 'park-1' }, driver_profile: { id: [PROFILE] } },
+        })
     })
 
     describe('update_driver_car', () => {
@@ -1796,11 +1806,18 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             const listed = body?.query?.park?.id
             if (listed !== park) return reply(403, { message: 'park mismatch' })
             if (membershipDown) return reply(503, { message: 'unavailable' })
+            const requestedProfile = body?.query?.driver_profile?.id?.[0]
             return reply(200, {
                 driver_profiles: drivers
-                    .filter((candidate) => candidate.externalParkId === listed && candidate.dismissedAt === null
-                        && candidate.externalDriverProfileId && !missingProfiles.has(candidate.externalDriverProfileId))
-                    .map((candidate) => ({ driver_profile: { id: candidate.externalDriverProfileId, phones: [candidate.phone] } })),
+                    .filter((candidate) => (requestedProfile
+                        ? (candidate.externalDriverProfileId || candidate.yandexDriverId) === requestedProfile
+                        : candidate.externalParkId === listed) && candidate.dismissedAt === null
+                        && (requestedProfile ? (candidate.externalDriverProfileId || candidate.yandexDriverId) : candidate.externalDriverProfileId)
+                        && !missingProfiles.has(candidate.externalDriverProfileId || candidate.yandexDriverId))
+                    .map((candidate) => ({
+                        driver_profile: { id: candidate.externalDriverProfileId || candidate.yandexDriverId, phones: [candidate.phone] },
+                        car: { id: `car-${listed}`, brand: 'Brand', model: listed, number: `N-${listed}` },
+                    })),
             })
         }
         if (url.endsWith('/api/driver-actions') && method === 'POST') {
@@ -1921,7 +1938,8 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             expect(mocks.patchDriverTelegramLink).not.toHaveBeenCalled()
             const listings = calls.filter((call) => call.url.endsWith('/v1/parks/driver-profiles/list'))
             expect(listings.length).toBeGreaterThan(0)
-            expect(listings.every((call) => call.park === park && call.body.query.park.id === park && call.body.query.text === '79030000001')).toBe(true)
+            expect(listings.every((call) => call.park === park && call.body.query.park.id === park
+                && (call.body.query.text === '79030000001' || call.body.query.driver_profile?.id?.length === 1))).toBe(true)
             // D2 writes nothing: no Telegram link is created or moved.
             expect(mocks.upsertDriverTelegramLink).not.toHaveBeenCalled()
         })
@@ -2791,16 +2809,16 @@ describe('B4: every provider call is bounded and nothing changes after the bot g
             expect(elapsed).toBeLessThanOrEqual(4_100)
         })
 
-        test('worst case: a slow car listing stops at the budget and shows no car', async () => {
+        test('a rate-limited narrow car lookup shows no car without scanning the catalogue', async () => {
             mocks.providerFetch.mockResolvedValueOnce(reply({ car_id: 'car-9' }))
-            for (let page = 0; page < 10; page += 1) {
-                mocks.providerFetch.mockImplementationOnce(slow(3_900, { cars: [{ id: `other-${page}` }], total: 5_000 }))
-            }
+            mocks.providerFetch.mockResolvedValueOnce(reply({ message: 'rate limited' }, 429))
 
             const { response, elapsed } = await timed(act('check_link'))
 
             await expect(response.json()).resolves.toMatchObject({ linked: true, carInfo: null })
-            expect(elapsed).toBeLessThanOrEqual(12_100)
+            expect(elapsed).toBeLessThan(4_100)
+            expect(mocks.providerFetch).toHaveBeenCalledTimes(2)
+            expect(String(mocks.providerFetch.mock.calls[1][0])).toContain('/v1/parks/driver-profiles/list')
             expect(mocks.patchDriverTelegramLink).not.toHaveBeenCalled()
         })
     })
