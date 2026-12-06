@@ -114,7 +114,12 @@ async function proxy(request: Request, params: { action: string }) {
             headers: { 'content-type': contentType, 'cache-control': 'no-store' },
         })
         if (params.action === 'start' && request.method === 'POST' && upstream.ok) {
-            cookieStore.set(RELAY_SESSION_COOKIE, startRelayId, {
+            let effectiveRelayId = startRelayId
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(payload)) as { relayId?: unknown }
+                if (typeof parsed.relayId === 'string' && /^[A-Za-z0-9_-]{16,128}$/u.test(parsed.relayId)) effectiveRelayId = parsed.relayId
+            } catch { /* retain the nonce sent upstream */ }
+            cookieStore.set(RELAY_SESSION_COOKIE, effectiveRelayId, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: 'strict',

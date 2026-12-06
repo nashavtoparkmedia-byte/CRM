@@ -130,7 +130,7 @@ export class BrowserAuthSessionManager {
 
     constructor(private readonly prisma: PrismaClient) {}
 
-    async start(accountId: string, operatorId: string, relayId: string): Promise<{ started: boolean; status: BrowserAuthStatus }> {
+    async start(accountId: string, operatorId: string, relayId: string): Promise<{ started: boolean; status: BrowserAuthStatus; relayId: string }> {
         const existing = this.sessions.get(accountId);
         if (existing && existing.operatorId !== operatorId) throw new Error('A Yandex login session is already owned by another operator.');
         // If the CRM response was lost after YFS registered the session, the
@@ -138,15 +138,16 @@ export class BrowserAuthSessionManager {
         // fresh nonce from its retry. Never rebind an active verification or a
         // newly-started session, and retire the abandoned nonce first.
         if (existing && existing.relayId !== relayId) {
+            if (this.retiredRelayIds.has(relayId)) throw new Error('The browser authorization session has expired; refresh and start again.');
             const age = Date.now() - Date.parse(existing.startedAt);
             if (existing.state !== 'RUNNING' || !Number.isFinite(age) || age < START_REBIND_GRACE_MS) {
                 throw new Error('A Yandex login session is already owned by another operator.');
             }
             this.retireRelay(existing.relayId);
             existing.relayId = relayId;
-            return { started: false, status: existing.state };
+            return { started: false, status: existing.state, relayId: existing.relayId };
         }
-        if (existing) return { started: false, status: existing.state };
+        if (existing) return { started: false, status: existing.state, relayId: existing.relayId };
         if (this.retiredRelayIds.has(relayId)) throw new Error('The browser authorization session has expired; refresh and start again.');
         if (this.starting.has(accountId)) throw new Error('A Yandex login session is already starting.');
         this.starting.add(accountId);
@@ -182,48 +183,86 @@ export class BrowserAuthSessionManager {
             let activeSession: SessionRecord | null = null;
             let page: Page;
             try {
+                // Context routing is the first-target guard (including popup,
+                // iframe, and worker creation). The CDP guard below adds the
+                // redirect-hop guarantee that Playwright route continuation
+                // does not provide.
+                await context.route('**/*', async route => {
+                    try {
+                        const target = new URL(route.request().url());
+                        if (!isAllowedLoginRequest(target.href)) {
+                            if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
+                                void this.finish(accountId, operatorId, activeSession.relayId).catch(() => undefined);
+                            }
+                            return route.abort('blockedbyclient');
+                        }
+                        return route.continue();
+                    } catch {
+                        return route.abort('blockedbyclient');
+                    }
+                });
                 await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
-                context.on('page', page => {
-                page.on('download', download => { void download.cancel().catch(() => undefined); });
-                if (context.pages().length > 1) void page.close().catch(() => undefined);
-                });
-                page = context.pages()[0] ?? await context.newPage();
-                page.on('download', download => { void download.cancel().catch(() => undefined); });
-                // Chromium's request interception sees every request hop,
-                // including redirects and background requests that bypass a
-                // Playwright route handler. Each request is paused before
-                // network I/O, so an operational Fleet document/API can never
-                // become a reachable relay target.
-                const cdp = await context.newCDPSession(page);
-                await cdp.send('Fetch.enable', {
-                    patterns: [{ urlPattern: '*', requestStage: 'Request' }],
-                });
-                cdp.on('Fetch.requestPaused', (event: {
-                    requestId: string;
-                    request: { url: string };
-                }) => {
-                    void (async () => {
-                        try {
-                            const target = new URL(event.request.url);
-                            if (!isAllowedLoginRequest(target.href)) {
-                                if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
-                                    void this.finish(accountId, operatorId, activeSession.relayId).catch(() => undefined);
+                await context.addInitScript(`(() => {
+                    window.open = () => null;
+                    const denyWorker = () => { throw new DOMException('Workers are disabled during Yandex authorization.', 'SecurityError'); };
+                    Object.defineProperty(window, 'Worker', { value: denyWorker, configurable: false, writable: false });
+                    Object.defineProperty(window, 'SharedWorker', { value: denyWorker, configurable: false, writable: false });
+                    document.addEventListener('click', event => {
+                        const target = event.target instanceof Element ? event.target.closest('a[target],form[target]') : null;
+                        if (target && target.getAttribute('target') && target.getAttribute('target') !== '_self') event.preventDefault();
+                    }, true);
+                })()`);
+                const attachNetworkGuard = async (guardedPage: Page): Promise<void> => {
+                    // Chromium's request interception sees every request hop,
+                    // including redirects and background requests that bypass a
+                    // Playwright route handler. Each request is paused before
+                    // network I/O, so an operational Fleet document/API can
+                    // never become a reachable relay target.
+                    const cdp = await context.newCDPSession(guardedPage);
+                    await cdp.send('Fetch.enable', {
+                        patterns: [{ urlPattern: '*', requestStage: 'Request' }],
+                    });
+                    cdp.on('Fetch.requestPaused', (event: {
+                        requestId: string;
+                        request: { url: string };
+                    }) => {
+                        void (async () => {
+                            try {
+                                const target = new URL(event.request.url);
+                                if (!isAllowedLoginRequest(target.href)) {
+                                    if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
+                                        void this.finish(accountId, operatorId, activeSession.relayId).catch(() => undefined);
+                                    }
+                                    await cdp.send('Fetch.failRequest', {
+                                        requestId: event.requestId,
+                                        errorReason: 'BlockedByClient',
+                                    });
+                                    return;
                                 }
+                                await cdp.send('Fetch.continueRequest', { requestId: event.requestId });
+                            } catch {
                                 await cdp.send('Fetch.failRequest', {
                                     requestId: event.requestId,
                                     errorReason: 'BlockedByClient',
-                                });
-                                return;
+                                }).catch(() => undefined);
                             }
-                            await cdp.send('Fetch.continueRequest', { requestId: event.requestId });
-                        } catch {
-                            await cdp.send('Fetch.failRequest', {
-                                requestId: event.requestId,
-                                errorReason: 'BlockedByClient',
-                            }).catch(() => undefined);
-                        }
-                    })();
+                        })();
+                    });
+                };
+                context.on('page', page => {
+                if (context.pages().length > 1) {
+                    // Popup creation is denied by the init script; this is a
+                    // defense-in-depth close before any popup navigation can
+                    // become visible to the relay.
+                    void page.close().catch(() => undefined);
+                    return;
+                }
+                page.on('download', download => { void download.cancel().catch(() => undefined); });
+                void attachNetworkGuard(page).catch(() => page.close().catch(() => undefined));
                 });
+                page = context.pages()[0] ?? await context.newPage();
+                page.on('download', download => { void download.cancel().catch(() => undefined); });
+                await attachNetworkGuard(page);
             } catch (error) {
                 await context.close().catch(() => undefined);
                 await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
@@ -262,10 +301,10 @@ export class BrowserAuthSessionManager {
                 // The provider page remains available for manual retry in the relay.
             }
             session.timeout = setTimeout(() => {
-                if (this.sessions.get(accountId) === session) void this.cancel(accountId, operatorId, relayId, 'login session expired');
+                if (this.sessions.get(accountId) === session) void this.cancel(accountId, operatorId, session.relayId, 'login session expired');
             }, LOGIN_TIMEOUT_MS);
             session.timeout.unref?.();
-            return { started: true, status: session.state };
+            return { started: true, status: session.state, relayId: session.relayId };
         } finally {
             this.starting.delete(accountId);
         }

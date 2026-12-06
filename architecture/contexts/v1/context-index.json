@@ -124,7 +124,7 @@
     },
     "lifecycle_surface_registry": {
       "path": "architecture/recovery/whole-project-dod/v2/LIFECYCLE_SURFACE_CLASSIFICATION_REGISTRY.json",
-      "sha256": "4f0aa395dc398b690a407eaf46f3fcd6ae1baedc4be0892ee6ef94b0d6fd86ee"
+      "sha256": "c43c3108e6cc7c52768cee7afaffac72c05f3e7346fc28f599b43d94ee89b8fb"
     },
     "module_inventory": {
       "path": "architecture/evidence/v1/module-inventory.json",

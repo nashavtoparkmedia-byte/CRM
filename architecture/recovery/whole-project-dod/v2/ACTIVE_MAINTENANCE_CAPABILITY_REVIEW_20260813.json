@@ -193,7 +193,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/enroll-session.ts",
-        "source_sha256": "6ea81c6a9fe80b0bca82d44e6dfe064929299b5828e86f89aafa77191b87caac",
+        "source_sha256": "b02c0138cab134177afdf9aea8fca79f319577410543e0964541e58214e40640",
         "entrypoint": "direct tsx invocation of the exact session-enrollment script",
         "site_signatures": ["b936b8078c03554ae8114f408ba1c420ceae86e7bcce1095752dff106bb3b742"]
       },
@@ -212,7 +212,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35",
+        "source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
         "site_signatures": ["30302a7f9a22b453145ce028142fd538c95f1e8b3a6c8ba9a36384040342d37d"]
       },
@@ -231,7 +231,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35",
+        "source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
         "site_signatures": ["5a2bf88784e204e1b78e7d22a07824238907881b55c15f6da4bb960d96ac15bc"]
       },
