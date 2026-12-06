@@ -619,6 +619,19 @@ export const RUNTIME_BOUNDARY_REVIEW_POLICIES = [
     ],
   },
   {
+    review_id: 'fleet-yandex-browser-auth-runtime-v1',
+    access_review_ids: ['production-secret-read-090'],
+    classification: 'APPROVED_RUNTIME_PROVIDER_CAPABILITY',
+    resolved_semantics: 'EXACT_SOURCE_BOUND_RUNTIME_PROVIDER_SECRET_USE_AT_REVIEWED_NON_PUBLIC_BOUNDARIES',
+    secret_bearing_runtime_flow: true,
+    source_modules: [
+      { path: 'yandex-fleet-scraper/src/scripts/verify-session.ts', exported_symbols: ['verifyFleetSession'] },
+    ],
+    consumer_edges: [
+      runtimeEdge('yandex-fleet-scraper/src/scripts/verify-session.ts', 'verifyFleetSession', 'yandex-fleet-scraper/src/browser-auth-session.ts', 'AUTHENTICATED_BROWSER_RELAY_PROVIDER_VERIFICATION'),
+    ],
+  },
+  {
     // Mobile Push v1: the device's FCM registration token leaves identity_access
     // only through this capability, and only to address one FCM request.
     review_id: 'identity-access-mobile-push-target-runtime-provider-v1',
@@ -689,6 +702,9 @@ function resolveRuntimeImport(source, specifier, trackedFileSet) {
   }
   const candidates = [
     base,
+    ...(base.endsWith('.js') || base.endsWith('.mjs') || base.endsWith('.cjs')
+      ? [base.replace(/\.(?:mjs|cjs|js)$/u, '.ts'), base.replace(/\.(?:mjs|cjs|js)$/u, '.tsx')]
+      : []),
     `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}.jsx`, `${base}.mjs`, `${base}.cjs`,
     `${base}/index.ts`, `${base}/index.tsx`, `${base}/index.js`, `${base}/index.jsx`,
   ]
@@ -1085,7 +1101,15 @@ export function verifyAuthoritativeCredentialInventory(
       assert.equal(record.capability_id, `credential.owner.${record.credential_owner}.application-runtime.v1`, `owner-internal production secret-read capability drift: ${record.review_key}`)
       assert.equal(record.approved_architecture_path, `owner-runtime/${record.credential_owner}`, `owner-internal production secret-read architecture path drift: ${record.review_key}`)
     } else if (record.classification === 'APPROVED_RUNTIME_PROVIDER_CAPABILITY') {
-      assert.equal(current.surface?.lifecycle, 'APPLICATION_RUNTIME', `runtime provider secret-read has non-runtime lifecycle: ${record.review_key}`)
+      const runtimeBoundaryPolicy = RUNTIME_BOUNDARY_REVIEW_POLICIES.find((policy) => policy.access_review_ids.includes(record.review_id))
+      const dualUseOperationalScript = current.surface?.lifecycle === 'OPERATIONAL_SCRIPT'
+        && current.surface?.production_capability === 'CONFIRMED_MANUAL_OPERATOR'
+        && runtimeBoundaryPolicy?.review_id === record.runtime_boundary_review_id
+      assert.equal(
+        current.surface?.lifecycle === 'APPLICATION_RUNTIME' || dualUseOperationalScript,
+        true,
+        `runtime provider secret-read has an unreviewed lifecycle: ${record.review_key}`,
+      )
       assert.equal(current.context_classification, 'OWNER_DIRECT_DB_ACCESS', `runtime provider secret-read is not owner-direct: ${record.review_key}`)
       assert.equal(current.source_context, record.credential_owner, `runtime provider secret-read source/owner contradiction: ${record.review_key}`)
       assert.equal(record.invocation_boundary, 'APPLICATION_RUNTIME_PROVIDER', `runtime provider secret-read invocation contradiction: ${record.review_key}`)

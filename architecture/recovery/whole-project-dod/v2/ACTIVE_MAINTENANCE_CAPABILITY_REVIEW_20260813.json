@@ -199,10 +199,10 @@
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
-      "lifecycle_evidence": "The exact script persists the Owner-provided Playwright storage state, clears prior provider verification and leaves the account NEED_REAUTH until the separate verify:session admission succeeds.",
+      "lifecycle_evidence": "The exact script persists the Owner-provided Playwright storage state, clears prior provider verification and leaves the account NEED_REAUTH until the separate verify:session admission succeeds. It is reachable either by the reviewed operator command or the authenticated CRM browser-auth relay.",
       "functional_owner": "fleet_operations",
       "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["update"] },
-      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper enroll:session" },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper enroll:session; authenticated CRM browser-auth relay via yandex-fleet-scraper/src/browser-auth-session.ts" },
       "recurring": false,
       "cross_domain": false
     },
@@ -218,10 +218,10 @@
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
-      "lifecycle_evidence": "The exact script records the provider admission result and verified park scope on Account only after the allowlisted Fleet JSON proof succeeds.",
+      "lifecycle_evidence": "The exact script records the provider admission result and verified park scope on Account only after the allowlisted Fleet JSON proof succeeds. It is reachable either by the reviewed operator command or the authenticated CRM browser-auth relay.",
       "functional_owner": "fleet_operations",
       "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["updateMany"] },
-      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session" },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session; authenticated CRM browser-auth relay via yandex-fleet-scraper/src/browser-auth-session.ts" },
       "recurring": false,
       "cross_domain": false
     },
@@ -237,10 +237,10 @@
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
-      "lifecycle_evidence": "The exact failure path clears stale Account verification and park scope so an invalid provider session cannot remain ACTIVE.",
+      "lifecycle_evidence": "The exact failure path clears stale Account verification and park scope so an invalid provider session cannot remain ACTIVE. The failure path is reachable from the reviewed authenticated CRM browser-auth relay as well as the operator command.",
       "functional_owner": "fleet_operations",
       "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["updateMany"] },
-      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session" },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session; authenticated CRM browser-auth relay via yandex-fleet-scraper/src/browser-auth-session.ts" },
       "recurring": false,
       "cross_domain": false
     }

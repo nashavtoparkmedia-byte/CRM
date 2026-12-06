@@ -17,7 +17,7 @@
       "lifecycle": "OPERATIONAL_SCRIPT",
       "disposition": "ACTIVE",
       "production_capability": "CONFIRMED_MANUAL_OPERATOR",
-      "rationale": "Fleet Operations enrollment command captures the Owner's persistent Playwright profile, encrypts it with STORAGESTATE_ENC_KEY and clears prior provider verification. It never activates an account or performs provider mutations; activation remains exclusively gated by verify:session.",
+      "rationale": "Fleet Operations enrollment command captures the Owner's persistent Playwright profile, encrypts it with STORAGESTATE_ENC_KEY and clears prior provider verification. It never activates an account or performs provider mutations; activation remains exclusively gated by verify:session. The same exact script is invoked by the authenticated CRM browser-auth relay; both callers are bounded by the same Account write contract.",
       "classification_artifact": "docs/CRM_ENGINEERING_MAP.md",
       "functional_owner": "fleet_operations",
       "source_sha256": "b02c0138cab134177afdf9aea8fca79f319577410543e0964541e58214e40640"
@@ -27,7 +27,7 @@
       "lifecycle": "OPERATIONAL_SCRIPT",
       "disposition": "ACTIVE",
       "production_capability": "CONFIRMED_MANUAL_OPERATOR",
-      "rationale": "Fleet Operations read-only provider admission checks an allowlisted Fleet park-access JSON endpoint, affirmative capability evidence and the exact configured park scope before setting Account ACTIVE. Failures clear verification and scope; no provider mutation is performed.",
+      "rationale": "Fleet Operations read-only provider admission checks an allowlisted Fleet park-access JSON endpoint, affirmative capability evidence and the exact configured park scope before setting Account ACTIVE. Failures clear verification and scope; no provider mutation is performed. The same exact script is invoked by the authenticated CRM browser-auth relay; both callers are bounded by the same Account write contract.",
       "classification_artifact": "docs/CRM_ENGINEERING_MAP.md",
       "functional_owner": "fleet_operations",
       "source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299"

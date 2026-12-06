@@ -378,6 +378,15 @@ const criticRuntimeBoundaryPolicies = [
     ],
   },
   {
+    review_id: 'fleet-yandex-browser-auth-runtime-v1',
+    access_review_ids: ['production-secret-read-090'],
+    classification: 'APPROVED_RUNTIME_PROVIDER_CAPABILITY', secret_bearing_runtime_flow: true,
+    modules: { 'yandex-fleet-scraper/src/scripts/verify-session.ts': ['verifyFleetSession'] },
+    edges: [
+      criticRuntimeEdge('yandex-fleet-scraper/src/scripts/verify-session.ts', 'verifyFleetSession', 'yandex-fleet-scraper/src/browser-auth-session.ts', 'AUTHENTICATED_BROWSER_RELAY_PROVIDER_VERIFICATION'),
+    ],
+  },
+  {
     review_id: 'identity-access-mobile-push-target-runtime-provider-v1',
     access_review_ids: ['production-secret-read-076'],
     classification: 'APPROVED_RUNTIME_PROVIDER_CAPABILITY', secret_bearing_runtime_flow: true,
@@ -396,7 +405,11 @@ const resolveCriticRuntimeImport = (consumer, specifier, trackedFileSet) => {
   else if (specifier.startsWith('.')) base = path.posix.normalize(path.posix.join(path.posix.dirname(consumer), specifier))
   else return null
   return [
-    base, `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}.jsx`, `${base}.mjs`, `${base}.cjs`,
+    base,
+    ...(base.endsWith('.js') || base.endsWith('.mjs') || base.endsWith('.cjs')
+      ? [base.replace(/\.(?:mjs|cjs|js)$/u, '.ts'), base.replace(/\.(?:mjs|cjs|js)$/u, '.tsx')]
+      : []),
+    `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}.jsx`, `${base}.mjs`, `${base}.cjs`,
     `${base}/index.ts`, `${base}/index.tsx`, `${base}/index.js`, `${base}/index.jsx`,
   ].find((candidate) => trackedFileSet.has(candidate)) ?? null
 }
@@ -753,7 +766,15 @@ for (const record of productionSecretRecords) {
     assert.equal(current.source_context, record.credential_owner, `owner-internal secret read crosses credential ownership: ${record.review_key}`)
     assert.equal(record.operator_only, false, `owner-internal secret read claims operator-only scope: ${record.review_key}`)
   } else if (record.classification === 'APPROVED_RUNTIME_PROVIDER_CAPABILITY') {
-    assert.equal(current.surface.lifecycle, 'APPLICATION_RUNTIME', `runtime provider secret read is not application runtime: ${record.review_key}`)
+    const runtimeBoundaryPolicy = criticRuntimeBoundaryPolicies.find((policy) => policy.access_review_ids.includes(record.review_id))
+    const dualUseOperationalScript = current.surface.lifecycle === 'OPERATIONAL_SCRIPT'
+      && current.surface.production_capability === 'CONFIRMED_MANUAL_OPERATOR'
+      && runtimeBoundaryPolicy?.review_id === record.runtime_boundary_review_id
+    assert.equal(
+      current.surface.lifecycle === 'APPLICATION_RUNTIME' || dualUseOperationalScript,
+      true,
+      `runtime provider secret read has an unreviewed lifecycle: ${record.review_key}`,
+    )
     assert.equal(current.context_classification, 'OWNER_DIRECT_DB_ACCESS', `runtime provider secret read is not owner-direct: ${record.review_key}`)
     assert.equal(current.source_context, record.credential_owner, `runtime provider secret read crosses credential ownership: ${record.review_key}`)
     assert.equal(record.invocation_boundary, 'APPLICATION_RUNTIME_PROVIDER', `runtime provider invocation boundary drift: ${record.review_key}`)
