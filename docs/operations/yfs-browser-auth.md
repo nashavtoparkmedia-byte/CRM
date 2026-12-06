@@ -30,8 +30,9 @@ persistent volume. The Chromium browser-level Fetch controller checks every
 request before network I/O, including redirect hops, background requests,
 out-of-process frames and worker targets. WebSockets are explicitly closed
 during the ceremony because Chromium handles their handshakes outside the
-Fetch URL-loader path. Popup/worker creation is disabled and the relay's frame
-policy is fail-closed. Fleet operational pages and APIs are not relayed;
+Fetch URL-loader path. WebTransport is also disabled because the login
+ceremony does not require it. Popup/worker creation is disabled and the
+relay's frame policy is fail-closed. Fleet operational pages and APIs are not relayed;
 entering an operational page ends the ceremony and invokes
 enrollment/verification. The relay nonce is kept in an HttpOnly CRM cookie and
 is never returned in browser-visible JSON.

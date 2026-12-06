@@ -189,6 +189,11 @@ export class BrowserAuthSessionManager {
                     const denyWorker = () => { throw new DOMException('Workers are disabled during Yandex authorization.', 'SecurityError'); };
                     Object.defineProperty(window, 'Worker', { value: denyWorker, configurable: false, writable: false });
                     Object.defineProperty(window, 'SharedWorker', { value: denyWorker, configurable: false, writable: false });
+                    // WebTransport uses a browser connector outside both the
+                    // URL-loader Fetch path and Playwright's WebSocket route.
+                    // The login ceremony does not require it, so deny it
+                    // before provider scripts can create a session.
+                    Object.defineProperty(window, 'WebTransport', { value: denyWorker, configurable: false, writable: false });
                     // A meta CSP is defense in depth only when installed in the
                     // actual document head; never append it outside <head>,
                     // where Chromium ignores it. The browser-level Fetch and
