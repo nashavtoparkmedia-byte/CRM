@@ -95,6 +95,7 @@
   ],
   "internal_surface": [
     "gravity-mvp/src/app/drivers",
+    "gravity-mvp/src/app/api/settings/yfs-auth/[action]/route.ts",
     "gravity-mvp/src/lib/YandexFleetService.ts",
     "yandex-fleet-scraper/src"
   ],
@@ -239,6 +240,7 @@
     }
   ],
   "owned_paths": [
+    "gravity-mvp/src/app/api/settings/yfs-auth/[action]/route.ts",
     "gravity-mvp/src/app/drivers",
     "gravity-mvp/src/contracts/fleet-operations",
     "gravity-mvp/src/lib/YandexFleetService.ts",

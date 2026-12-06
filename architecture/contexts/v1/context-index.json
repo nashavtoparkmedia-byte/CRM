@@ -38,7 +38,7 @@
     {
       "context": "fleet_operations",
       "path": "architecture/contexts/v1/manifests/fleet_operations.json",
-      "sha256": "afd1b3fd4337a8694d20e8ada3c86690d7d0e081cfca35af9f6e5dd4daa80334"
+      "sha256": "c996fd4487e0b29efce29cd6f9dc0c2781c8abe36ce772c804f91cebbcb30acc"
     },
     {
       "context": "identity_access",
@@ -124,7 +124,7 @@
     },
     "lifecycle_surface_registry": {
       "path": "architecture/recovery/whole-project-dod/v2/LIFECYCLE_SURFACE_CLASSIFICATION_REGISTRY.json",
-      "sha256": "ac940a9e98fc0448fbb3b5b6b89b67f989a026261b6120ea2056484d8ec4557c"
+      "sha256": "c57fa0bc915eadeac87c9b1624139c972c4d29d864e2aac9b49a969711c34309"
     },
     "module_inventory": {
       "path": "architecture/evidence/v1/module-inventory.json",
