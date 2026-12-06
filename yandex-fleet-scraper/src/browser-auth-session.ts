@@ -77,7 +77,7 @@ export function isBlockedOperationalUrl(rawUrl: string): boolean {
     } catch { return true; }
 }
 
-export function isAllowedLoginRequest(rawUrl: string): boolean {
+export function isAllowedLoginRequest(rawUrl: string, method = 'GET'): boolean {
     try {
         const url = new URL(rawUrl);
         if (url.protocol === 'https:' && url.hostname === 'passport.yandex.ru') return true;
@@ -88,8 +88,10 @@ export function isAllowedLoginRequest(rawUrl: string): boolean {
         // makes the provider shell report "Что-то пошло не так" before the
         // user can follow the official Yandex ID login flow. Keep the
         // allowance exact; do not open the operational Fleet API surface.
-        if (url.pathname === '/api/fleet/ui/v1/parks/users/profile'
-            || url.pathname === '/api/fleet/ui/v1/user/parks') return true;
+        // The observed provider tuple is GET + default HTTPS port + no query.
+        if (method === 'GET' && url.port === '' && url.search === ''
+            && (url.pathname === '/api/fleet/ui/v1/parks/users/profile'
+                || url.pathname === '/api/fleet/ui/v1/user/parks')) return true;
         return isLoginCeremonyUrl(rawUrl)
             || /^\/(?:_next|static|assets|favicon(?:\.ico)?|api\/(?:auth|login|oauth))(?:\/|$)/u.test(url.pathname);
     } catch { return false; }
@@ -235,12 +237,12 @@ export class BrowserAuthSessionManager {
                 });
                 cdp.on('Fetch.requestPaused', (event: {
                     requestId: string;
-                    request: { url: string };
+                    request: { url: string; method: string };
                 }) => {
                     void (async () => {
                         try {
                             const target = new URL(event.request.url);
-                            if (!isAllowedLoginRequest(target.href)) {
+                            if (!isAllowedLoginRequest(target.href, event.request.method)) {
                                 if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
                                     void this.finish(accountId, operatorId, activeSession.relayId).catch(() => undefined);
                                 }
