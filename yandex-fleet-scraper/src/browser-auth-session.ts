@@ -59,6 +59,7 @@ type SessionRecord = {
 
 const MAX_INPUT_TEXT = 512;
 const LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
+const START_REBIND_GRACE_MS = 10 * 1000;
 
 export function isLoginCeremonyUrl(rawUrl: string): boolean {
     try {
@@ -131,7 +132,20 @@ export class BrowserAuthSessionManager {
 
     async start(accountId: string, operatorId: string, relayId: string): Promise<{ started: boolean; status: BrowserAuthStatus }> {
         const existing = this.sessions.get(accountId);
-        if (existing && (existing.operatorId !== operatorId || existing.relayId !== relayId)) throw new Error('A Yandex login session is already owned by another operator.');
+        if (existing && existing.operatorId !== operatorId) throw new Error('A Yandex login session is already owned by another operator.');
+        // If the CRM response was lost after YFS registered the session, the
+        // same verified Staff operator may recover the live session with the
+        // fresh nonce from its retry. Never rebind an active verification or a
+        // newly-started session, and retire the abandoned nonce first.
+        if (existing && existing.relayId !== relayId) {
+            const age = Date.now() - Date.parse(existing.startedAt);
+            if (existing.state !== 'RUNNING' || !Number.isFinite(age) || age < START_REBIND_GRACE_MS) {
+                throw new Error('A Yandex login session is already owned by another operator.');
+            }
+            this.retireRelay(existing.relayId);
+            existing.relayId = relayId;
+            return { started: false, status: existing.state };
+        }
         if (existing) return { started: false, status: existing.state };
         if (this.retiredRelayIds.has(relayId)) throw new Error('The browser authorization session has expired; refresh and start again.');
         if (this.starting.has(accountId)) throw new Error('A Yandex login session is already starting.');
@@ -168,43 +182,6 @@ export class BrowserAuthSessionManager {
             let activeSession: SessionRecord | null = null;
             let page: Page;
             try {
-                await context.route('**/*', async route => {
-                try {
-                    const target = new URL(route.request().url());
-                    if (!isAllowedLoginRequest(target.href)) {
-                        if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
-                            void this.finish(accountId, operatorId, relayId).catch(() => undefined);
-                        }
-                        return route.abort('blockedbyclient');
-                    }
-                    const allowed = target.protocol === 'https:' && (
-                        target.hostname === 'fleet.yandex.ru'
-                        || target.hostname === 'passport.yandex.ru'
-                        || target.hostname === 'yastatic.net'
-                        || target.hostname === 'avatars.mds.yandex.net'
-                    );
-                    if (allowed) {
-                        // Do not hand a navigation redirect to Chromium before
-                        // its destination has passed the same allowlist. A
-                        // redirect to a Fleet operational/API URL is blocked
-                        // before that document is requested.
-                        if (route.request().isNavigationRequest()) {
-                            const response = await route.fetch({ maxRedirects: 0 });
-                            const location = response.headers()['location'];
-                            if (location && !isAllowedLoginRedirect(target.href, location, response.status())) {
-                                if (isBlockedOperationalUrl(new URL(location, target.href).href)
-                                    && activeSession?.state === 'RUNNING') {
-                                    void this.finish(accountId, operatorId, relayId).catch(() => undefined);
-                                }
-                                return route.abort('blockedbyclient');
-                            }
-                            return route.fulfill({ response });
-                        }
-                        return route.continue();
-                    }
-                } catch { /* reject malformed targets */ }
-                return route.abort('blockedbyclient');
-                });
                 await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
                 context.on('page', page => {
                 page.on('download', download => { void download.cancel().catch(() => undefined); });
@@ -212,6 +189,41 @@ export class BrowserAuthSessionManager {
                 });
                 page = context.pages()[0] ?? await context.newPage();
                 page.on('download', download => { void download.cancel().catch(() => undefined); });
+                // Chromium's request interception sees every request hop,
+                // including redirects and background requests that bypass a
+                // Playwright route handler. Each request is paused before
+                // network I/O, so an operational Fleet document/API can never
+                // become a reachable relay target.
+                const cdp = await context.newCDPSession(page);
+                await cdp.send('Fetch.enable', {
+                    patterns: [{ urlPattern: '*', requestStage: 'Request' }],
+                });
+                cdp.on('Fetch.requestPaused', (event: {
+                    requestId: string;
+                    request: { url: string };
+                }) => {
+                    void (async () => {
+                        try {
+                            const target = new URL(event.request.url);
+                            if (!isAllowedLoginRequest(target.href)) {
+                                if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
+                                    void this.finish(accountId, operatorId, activeSession.relayId).catch(() => undefined);
+                                }
+                                await cdp.send('Fetch.failRequest', {
+                                    requestId: event.requestId,
+                                    errorReason: 'BlockedByClient',
+                                });
+                                return;
+                            }
+                            await cdp.send('Fetch.continueRequest', { requestId: event.requestId });
+                        } catch {
+                            await cdp.send('Fetch.failRequest', {
+                                requestId: event.requestId,
+                                errorReason: 'BlockedByClient',
+                            }).catch(() => undefined);
+                        }
+                    })();
+                });
             } catch (error) {
                 await context.close().catch(() => undefined);
                 await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
@@ -240,7 +252,7 @@ export class BrowserAuthSessionManager {
                     // view, stop relaying arbitrary UI and immediately hand the
                     // profile to the existing enrollment/verifier contract.
                     if (!isLoginCeremonyUrl(frame.url()) && session.state === 'RUNNING') {
-                        void this.finish(accountId, operatorId, relayId).catch(() => undefined);
+                        void this.finish(accountId, operatorId, session.relayId).catch(() => undefined);
                     }
                 } catch { /* malformed navigation is rejected by the route guard */ }
             });
