@@ -49,7 +49,10 @@ the dedicated Compose secret mounted at `/run/secrets/yfs_browser_auth_relay` an
 peer requests are rejected.
 The relay is internal to the Compose network, has one Account session with a bounded lifetime, never stores credentials
 or input events, and can only reach `ACTIVE` via the existing `enroll:session` → `verify:session` contract. No new auth
-system, public VNC/CDP port or Yandex credential source was introduced.
+system, public VNC/CDP port or Yandex credential source was introduced. The provider login shell's two read-only Fleet
+bootstrap request tuples (GET, default HTTPS origin, no query: `/api/fleet/ui/v1/parks/users/profile` and
+`/api/fleet/ui/v1/user/parks`) are explicitly allowlisted so the official Yandex ID page can render; the operational
+Fleet API remains blocked.
 
 # YOKO CRM — Engineering Map
 

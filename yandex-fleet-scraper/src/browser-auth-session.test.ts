@@ -33,6 +33,15 @@ describe('browser-only Yandex auth relay input contract', () => {
         expect(isAllowedLoginRequest('https://fleet.yandex.ru/login')).toBe(true);
         expect(isAllowedLoginRequest('http://passport.yandex.ru/auth/')).toBe(false);
         expect(isAllowedLoginRequest('https://yastatic.net/some/login-asset.js')).toBe(true);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru/api/fleet/ui/v1/parks/users/profile')).toBe(true);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru/api/fleet/ui/v1/user/parks')).toBe(true);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru/api/fleet/ui/v1/parks/users/profile/other')).toBe(false);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru/api/fleet/ui/v1/parks')).toBe(false);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru:444/api/fleet/ui/v1/user/parks')).toBe(false);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru/api/fleet/ui/v1/user/parks?park_id=unexpected')).toBe(false);
+        for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+            expect(isAllowedLoginRequest('https://fleet.yandex.ru/api/fleet/ui/v1/user/parks', method)).toBe(false);
+        }
         expect(isBlockedOperationalUrl('https://fleet.yandex.ru/contractors/scoring')).toBe(true);
         expect(isBlockedOperationalUrl('https://fleet.yandex.ru/api/v1/parks')).toBe(true);
         expect(isAllowedLoginRequest('https://fleet.yandex.ru/contractors/scoring')).toBe(false);
