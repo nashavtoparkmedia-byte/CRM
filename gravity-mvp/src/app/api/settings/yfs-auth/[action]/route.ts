@@ -10,6 +10,13 @@ const YFS_URL = (process.env.YANDEX_FLEET_SCRAPER_URL || 'http://yandex-fleet-sc
 const MAX_BODY_BYTES = 2048
 const RELAY_SESSION_COOKIE = 'yfs_browser_auth_session'
 
+function copyResponseBuffer(value: ArrayBuffer | Uint8Array): ArrayBuffer {
+    if (value instanceof ArrayBuffer) return value.slice(0)
+    const copy = new ArrayBuffer(value.byteLength)
+    new Uint8Array(copy).set(value)
+    return copy
+}
+
 async function readBoundedBody(request: Request): Promise<string> {
     if (!request.body) return ''
     const reader = request.body.getReader()
@@ -109,7 +116,7 @@ async function proxy(request: Request, params: { action: string }) {
         })
         const contentType = upstream.headers.get('content-type') || 'application/json'
         const payload = await upstream.arrayBuffer()
-        let responsePayload: ArrayBuffer | Uint8Array = payload
+        let responsePayload: ArrayBuffer = copyResponseBuffer(payload)
         let effectiveRelayId: string | null = null
         if (params.action === 'start' && request.method === 'POST' && upstream.ok) {
             try {
@@ -117,7 +124,7 @@ async function proxy(request: Request, params: { action: string }) {
                 if (typeof parsed.relayId === 'string' && /^[A-Za-z0-9_-]{16,128}$/u.test(parsed.relayId)) effectiveRelayId = parsed.relayId
                 // The relay nonce is an HttpOnly cookie, not browser-visible
                 // response data. Keep the upstream contract minimal.
-                responsePayload = new TextEncoder().encode(JSON.stringify({ started: parsed.started, status: parsed.status }))
+                responsePayload = copyResponseBuffer(new TextEncoder().encode(JSON.stringify({ started: parsed.started, status: parsed.status })))
             } catch { /* retain the opaque upstream response on malformed data */ }
         }
         const response = new NextResponse(responsePayload, {
