@@ -5419,6 +5419,42 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-governance-artifact-denominator-20261206",
+      "reviewed_at": "2026-12-06T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The candidate's authoritative architecture controls regenerated dependency and ownership artifacts after the browser-auth governance rebinds. Four established exact exclusion inventories changed only because tracked governance files were added or updated; all current paths retain their existing reviewed classification, ownership, lifecycle and exclusion semantics. This append-only amendment records the mechanical denominator fingerprint transition without changing any source ownership decision or runtime capability.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the accepted browser-auth relay authority after the official ownership preview identified only generated-governance inventory fingerprints changing."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77f51f1a3bf6c79cc4697376a5c1a0499a43f329f3284dcaad3432b9bd394dcb",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
