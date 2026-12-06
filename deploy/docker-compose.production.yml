@@ -676,4 +676,4 @@ networks:
 
 secrets:
   yfs_browser_auth_relay:
-    file: ${YFS_BROWSER_AUTH_RELAY_SECRET_FILE:?YFS_BROWSER_AUTH_RELAY_SECRET_FILE must point to a root-owned 0600 file}
+    file: ${YFS_BROWSER_AUTH_RELAY_SECRET_FILE:?YFS_BROWSER_AUTH_RELAY_SECRET_FILE must point to a root-owned 0640 file readable by runtime UID 1000}

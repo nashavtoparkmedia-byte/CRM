@@ -105,10 +105,20 @@ async function proxy(request: Request, params: { action: string }) {
         })
         const contentType = upstream.headers.get('content-type') || 'application/json'
         const payload = await upstream.arrayBuffer()
-        return new NextResponse(payload, {
+        const response = new NextResponse(payload, {
             status: upstream.status,
             headers: { 'content-type': contentType, 'cache-control': 'no-store' },
         })
+        if (params.action === 'finish' || params.action === 'cancel') {
+            cookieStore.set(RELAY_SESSION_COOKIE, randomUUID(), {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'strict',
+                path: '/',
+                maxAge: 15 * 60,
+            })
+        }
+        return response
     } catch {
         return NextResponse.json({ error: 'YFS browser authorization is unavailable.' }, { status: 503 })
     }

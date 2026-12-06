@@ -24,6 +24,10 @@ the YFS API rejects direct peer calls without both headers. Canceling or
 expiring a session closes the browser context and clears its timer. A session
 that is already being verified owns the profile until the verifier completes;
 this prevents a timeout/cancel race from interrupting enrollment.
+The mounted profile is copied into an ephemeral session directory; cancellation
+or failure removes that copy, so unverified cookies are not written back to the
+persistent volume. Fleet operational pages and APIs are not relayed; entering
+an operational page ends the ceremony and invokes enrollment/verification.
 
 ## Runtime contract
 
@@ -36,8 +40,10 @@ Staff Session plus integration-admin capability. The YFS service reads
 `STORAGESTATE_ENC_KEY`; values must be provisioned by the production operator
 without being copied into CRM or logs.
 
-Before starting the stack, the operator supplies a root-owned mode-0600 file
-through `YFS_BROWSER_AUTH_RELAY_SECRET_FILE`; Compose mounts it only into
+Before starting the stack, the operator supplies a root-owned mode-0640 file
+with the runtime UID (1000) as its read-only group through
+`YFS_BROWSER_AUTH_RELAY_SECRET_FILE`; this is required because local Compose
+file secrets preserve the source file ownership. Compose mounts it only into
 `crm-gravity-mvp` and `crm-yfs-api`. The bearer itself is never placed in the
 shared `.env.production` file.
 

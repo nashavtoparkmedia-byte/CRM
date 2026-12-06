@@ -8,6 +8,7 @@ import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { PrismaClient } from '@prisma/client';
 import { enrollFleetSession } from './scripts/enroll-session.js';
 import { verifyFleetSession } from './scripts/verify-session.js';
+import { parseExpectedParkIds } from './lib/session-verifier.js';
 
 chromium.use(stealthPlugin());
 
@@ -59,6 +60,22 @@ type SessionRecord = {
 const MAX_INPUT_TEXT = 512;
 const LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
 
+function isLoginCeremonyUrl(rawUrl: string): boolean {
+    try {
+        const url = new URL(rawUrl);
+        if (url.protocol !== 'https:' || !['fleet.yandex.ru', 'passport.yandex.ru'].includes(url.hostname)) return false;
+        return /^\/(?:$|login(?:\/|$)|auth(?:\/|$)|oauth(?:\/|$)|passport(?:\/|$))/u.test(url.pathname);
+    } catch { return false; }
+}
+
+function isBlockedOperationalUrl(rawUrl: string): boolean {
+    try {
+        const url = new URL(rawUrl);
+        return url.hostname === 'fleet.yandex.ru'
+            && /^\/(?:map|drivers|contractors|orders|api\/(?:parks|drivers|contractors|orders))(?:\/|$)/u.test(url.pathname);
+    } catch { return true; }
+}
+
 export function validateBrowserAuthInput(input: unknown): BrowserAuthInput {
     if (!input || typeof input !== 'object') throw new Error('Unsupported browser input.');
     const value = input as Record<string, unknown>;
@@ -108,16 +125,24 @@ export class BrowserAuthSessionManager {
             } catch {
                 // A first login starts from the empty temporary profile.
             }
-            const context = await chromium.launchPersistentContext(profileDir, {
-            headless: true,
-            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled'],
-            locale: 'ru-RU',
-            viewport: { width: 1280, height: 800 },
-            ignoreDefaultArgs: ['--enable-automation'],
-            });
+            let context: BrowserContext;
+            try {
+                context = await chromium.launchPersistentContext(profileDir, {
+                headless: true,
+                args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled'],
+                locale: 'ru-RU',
+                viewport: { width: 1280, height: 800 },
+                ignoreDefaultArgs: ['--enable-automation'],
+                serviceWorkers: 'block',
+                });
+            } catch (error) {
+                await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
+                throw error;
+            }
             await context.route('**/*', async route => {
                 try {
                     const target = new URL(route.request().url());
+                    if (isBlockedOperationalUrl(target.href) && route.request().resourceType() !== 'document') return route.abort('blockedbyclient');
                     const allowed = target.protocol === 'https:' && (
                         target.hostname === 'fleet.yandex.ru'
                         || target.hostname === 'passport.yandex.ru'
@@ -156,7 +181,7 @@ export class BrowserAuthSessionManager {
                     // Once Fleet has left the login ceremony for an operational
                     // view, stop relaying arbitrary UI and immediately hand the
                     // profile to the existing enrollment/verifier contract.
-                    if (/^\/(?:map|drivers)(?:\/|$)/u.test(pathname) && session.state === 'RUNNING') {
+                    if (!isLoginCeremonyUrl(frame.url()) && session.state === 'RUNNING') {
                         void this.finish(accountId, operatorId, relayId).catch(() => undefined);
                     }
                 } catch { /* malformed navigation is rejected by the route guard */ }
@@ -193,12 +218,14 @@ export class BrowserAuthSessionManager {
     async screenshot(accountId: string, operatorId: string, relayId: string): Promise<Buffer | null> {
         const session = this.owned(accountId, operatorId, relayId);
         if (!session || session.state !== 'RUNNING') return null;
+        if (!isLoginCeremonyUrl(session.page.url())) return null;
         return session.page.screenshot({ type: 'jpeg', quality: 72 });
     }
 
     async input(accountId: string, operatorId: string, relayId: string, input: BrowserAuthInput): Promise<void> {
         const session = this.owned(accountId, operatorId, relayId);
         if (!session || session.state !== 'RUNNING') throw new Error('No active Yandex login session.');
+        if (!isLoginCeremonyUrl(session.page.url())) throw new Error('Yandex login ceremony has ended.');
         if (input.kind === 'click') {
             if (!Number.isFinite(input.x) || !Number.isFinite(input.y) || input.x < 0 || input.y < 0) {
                 throw new Error('Invalid browser coordinates.');
@@ -219,13 +246,16 @@ export class BrowserAuthSessionManager {
         const session = this.owned(accountId, operatorId, relayId);
         if (!session) throw new Error('No active Yandex login session.');
         if (session.finishPromise) return session.finishPromise;
+        if (session.state !== 'RUNNING') throw new Error('Yandex login session is no longer active.');
         session.finishPromise = (async () => {
             session.state = 'VERIFYING';
             this.clearTimeout(session);
             await session.context.close().catch(() => undefined);
             try {
+                const parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS);
+                if (parkIds.length !== 6) throw new Error('YFS_EXPECTED_PARK_IDS must contain exactly six unique park identifiers.');
                 await enrollFleetSession(accountId, session.profileDir);
-                await verifyFleetSession(accountId);
+                await verifyFleetSession(accountId, parkIds);
                 session.state = 'ACTIVE';
             } catch (error: unknown) {
                 session.error = error instanceof Error ? error.message : 'Fleet verification failed.';

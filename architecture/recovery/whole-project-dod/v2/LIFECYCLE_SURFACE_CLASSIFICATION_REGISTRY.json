@@ -1292,7 +1292,7 @@
       "rationale": "Production compose executes the Yandex fleet Prisma schema command during deployment, so its database write is migration-only rather than application runtime.",
       "classification_artifact": "architecture/recovery/whole-project-dod/v2/NONCANONICAL_MIGRATION_CAPABILITY_DECISIONS_20260813.json",
       "functional_owner": "fleet_operations",
-      "source_sha256": "e49fabc6be17b2c3d2f9674d4843212a14a93a4a9bb86127e48f7f8d56237d1f"
+      "source_sha256": "565695ad591b8c284dd4aaa1801449b364cfc7db5a6ab678e7cdd57989c7d119"
     },
     {
       "path": "gravity-mvp/add_partial_index.sql",

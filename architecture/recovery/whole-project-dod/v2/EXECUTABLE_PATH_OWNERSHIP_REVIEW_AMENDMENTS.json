@@ -5389,7 +5389,7 @@
         {
           "path": "deploy/docker-compose.production.yml",
           "previous_source_sha256": "3bf3ccaf99826f5e369c15d90fada4bb37060ad0c8947d82622ea8530aa48b0c",
-          "current_source_sha256": "e49fabc6be17b2c3d2f9674d4843212a14a93a4a9bb86127e48f7f8d56237d1f",
+          "current_source_sha256": "565695ad591b8c284dd4aaa1801449b364cfc7db5a6ab678e7cdd57989c7d119",
           "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
           "review_rationale": "Compose adds only required relay/account/scope environment bindings for the existing YFS API and Gravity relay; no service, volume, port, polling or credential value is introduced."
         },
