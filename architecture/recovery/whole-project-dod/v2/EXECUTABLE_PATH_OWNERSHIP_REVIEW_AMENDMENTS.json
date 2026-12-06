@@ -5319,6 +5319,178 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-crm-relay-9ddaf25f-20261206",
+      "reviewed_at": "2026-12-06T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The browser-only Yandex authorization relay adds one Gravity integration-admin route and three Fleet browser-session surfaces while retaining existing domain ownership and the existing YFS enrollment and verification contracts. The new route is a TEST-independent application runtime surface under the established gravity runtime remainder cohort and receives no explicit ownership assignment; the Fleet surfaces remain within the existing Fleet Operations context. No new service, credential source, migration authority, or provider mutation capability is introduced.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the accepted YFS Auth Contract denominator from exact GitHub MAIN without rewriting prior ownership decisions or generated counters."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [
+        {
+          "path": "gravity-mvp/src/app/api/settings/yfs-auth/[action]/route.ts",
+          "review_decision": "APPROVED_NO_EXPLICIT_OWNERSHIP_ASSIGNMENT",
+          "review_rationale": "This route is an integration-admin proxy inside the existing Gravity runtime remainder cohort. It performs no direct Yandex credential or storage-state write, delegates all browser-session lifecycle and verification to the Fleet Operations service, and does not create a new bounded context or public service. Existing runtime remainder precedent intentionally leaves this exact route without a separate ownership assignment while the context and route authorization remain governed by the current manifests and Staff Session contract."
+        }
+      ],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-relay-boundary-rebind-20261206",
+      "reviewed_at": "2026-12-06T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The relay hardening changes only exact source bytes in the already reviewed Compose and Fleet verification surfaces: a dedicated internal relay secret, required account and six-park scope configuration, and removal of the single-park environment fallback. Ownership, lifecycle, migration authority and provider mutation semantics remain unchanged.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the accepted browser-auth relay authority without rewriting the prior review."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "deploy/docker-compose.production.yml",
+          "previous_source_sha256": "3bf3ccaf99826f5e369c15d90fada4bb37060ad0c8947d82622ea8530aa48b0c",
+          "current_source_sha256": "71de4d650649c57eb2934d7a206933d0d4dd7a63971788ecb0c92b133d08f948",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "Compose adds only required relay/account/scope environment bindings for the existing YFS API and Gravity relay; no service, volume, port, polling or credential value is introduced."
+        },
+        {
+          "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+          "previous_source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35",
+          "current_source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The verifier no longer accepts the legacy single-park fallback and therefore cannot activate an account without the explicitly configured park scope; provider proof and the existing fail-closed transition remain unchanged."
+        },
+        {
+          "path": "yandex-fleet-scraper/src/scripts/enroll-session.ts",
+          "previous_source_sha256": "6ea81c6a9fe80b0bca82d44e6dfe064929299b5828e86f89aafa77191b87caac",
+          "current_source_sha256": "b02c0138cab134177afdf9aea8fca79f319577410543e0964541e58214e40640",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "Enrollment now returns the exact storage-state revision timestamp and a hash of the encrypted state it wrote, allowing the existing verifier to reject same-millisecond or concurrent replacement; encryption, ownership and account state semantics remain unchanged."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-governance-artifact-denominator-20261206",
+      "reviewed_at": "2026-12-06T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The candidate's authoritative architecture controls regenerated dependency and ownership artifacts after the browser-auth governance rebinds. Four established exact exclusion inventories changed only because tracked governance files were added or updated; all current paths retain their existing reviewed classification, ownership, lifecycle and exclusion semantics. This append-only amendment records the mechanical denominator fingerprint transition without changing any source ownership decision or runtime capability.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the accepted browser-auth relay authority after the official ownership preview identified only generated-governance inventory fingerprints changing."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77f51f1a3bf6c79cc4697376a5c1a0499a43f329f3284dcaad3432b9bd394dcb",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-runtime-boundary-governance-20261206",
+      "reviewed_at": "2026-12-06T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The browser-auth runtime boundary review adds only exact governance records and validator support for the already implemented authenticated CRM relay. Four established exclusion inventory fingerprints advance mechanically because reviewed governance and control-plane bytes changed; no executable ownership assignment, lifecycle, functional owner, governed exclusion or runtime capability is added or removed.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior browser-auth governance denominator amendment without rewriting its historical review."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77f51f1a3bf6c79cc4697376a5c1a0499a43f329f3284dcaad3432b9bd394dcb",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "a38cf9a4bc8d763af9682c23555d2fb4b53ab6ac46635c17ba29b9e23cc601df",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }

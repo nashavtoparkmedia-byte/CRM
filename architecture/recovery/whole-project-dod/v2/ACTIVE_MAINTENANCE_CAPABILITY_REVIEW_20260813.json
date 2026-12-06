@@ -50,7 +50,7 @@
       "p0_source_rebind_review": "Primary executor reviewed Compose diff: the migration command and target are unchanged; P0 changes shift the source hash, coordinate, and analyzer site signature.",
       "status": "APPROVED",
       "approved": true,
-      "source": { "path": "deploy/docker-compose.production.yml", "source_sha256": "29c8ed3d1bfa6c55da26142ca9e559dfd26207ce9dd2e14394b713daf28e2c86", "entrypoint": "yandex-fleet-scraper production container command", "site_signatures": ["3aed049c6f4aece0568995212fe8e5eedc26086987374d715e7cf32583c067ac"] },
+      "source": { "path": "deploy/docker-compose.production.yml", "source_sha256": "71de4d650649c57eb2934d7a206933d0d4dd7a63971788ecb0c92b133d08f948", "entrypoint": "yandex-fleet-scraper production container command", "site_signatures": ["731c1e9f39e6deade1fdefbcaad0299587bd0a9cc39071596a075804e0deac11"] },
       "lifecycle": "MIGRATION",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_DEPLOYMENT_ENTRYPOINT",
       "lifecycle_evidence": "Production compose applies the checked scraper schema before starting the API.",
@@ -193,16 +193,16 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/enroll-session.ts",
-        "source_sha256": "b19258d7cabe6463ee56c1ff9cd30fc2ef6eb096ce2666b445ec846ac3ea043c",
+        "source_sha256": "b02c0138cab134177afdf9aea8fca79f319577410543e0964541e58214e40640",
         "entrypoint": "direct tsx invocation of the exact session-enrollment script",
-        "site_signatures": ["d781b4a47d20da3fdc45d1274218bc8380eccf6339e7cccb60d91eee52b7738d"]
+        "site_signatures": ["ca213ca5a4b1c7a77befbb971b082bffffbafe56e29eee21a36e089cdc3dbcf0"]
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
-      "lifecycle_evidence": "The exact script persists the Owner-provided Playwright storage state, clears prior provider verification and leaves the account NEED_REAUTH until the separate verify:session admission succeeds.",
+      "lifecycle_evidence": "The exact script persists the Owner-provided Playwright storage state, clears prior provider verification and leaves the account NEED_REAUTH until the separate verify:session admission succeeds. It is reachable either by the reviewed operator command or the authenticated CRM browser-auth relay.",
       "functional_owner": "fleet_operations",
       "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["update"] },
-      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper enroll:session" },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper enroll:session; authenticated CRM browser-auth relay via yandex-fleet-scraper/src/browser-auth-session.ts" },
       "recurring": false,
       "cross_domain": false
     },
@@ -212,16 +212,16 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "6f43390e99a816026d4031ffc550949ec0b0e4e1c000148fa0808df4bf4f9bf8",
+        "source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
-        "site_signatures": ["2231910ad603abeeef2f812832d31a9ccb049e551ccd02c17226ac3558f81a24"]
+        "site_signatures": ["026b4ba8e2fe9867f19aac4e3b4d24aa09358e4cf0996ff9b92619c54612bd28"]
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
-      "lifecycle_evidence": "The exact script records the provider admission result and verified park scope on Account only after the allowlisted Fleet JSON proof succeeds.",
+      "lifecycle_evidence": "The exact script records the provider admission result and verified park scope on Account only after the allowlisted Fleet JSON proof succeeds. It is reachable either by the reviewed operator command or the authenticated CRM browser-auth relay.",
       "functional_owner": "fleet_operations",
-      "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["update"] },
-      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session" },
+      "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["updateMany"] },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session; authenticated CRM browser-auth relay via yandex-fleet-scraper/src/browser-auth-session.ts" },
       "recurring": false,
       "cross_domain": false
     },
@@ -231,16 +231,16 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "6f43390e99a816026d4031ffc550949ec0b0e4e1c000148fa0808df4bf4f9bf8",
+        "source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
-        "site_signatures": ["68bf92d7a018cf5b93697e272196457454173914f7352f783313bf5238b982b2"]
+        "site_signatures": ["2a1dd70d339975d247e97659142bca24ff21ceb4f866b3f0062bc1cb113b6390"]
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
-      "lifecycle_evidence": "The exact failure path clears stale Account verification and park scope so an invalid provider session cannot remain ACTIVE.",
+      "lifecycle_evidence": "The exact failure path clears stale Account verification and park scope so an invalid provider session cannot remain ACTIVE. The failure path is reachable from the reviewed authenticated CRM browser-auth relay as well as the operator command.",
       "functional_owner": "fleet_operations",
-      "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["update"] },
-      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session" },
+      "target": { "kind": "MODEL", "data_owner": "fleet_operations", "exact_names": ["account"], "operations": ["updateMany"] },
+      "invocation": { "production_reachability": "CONFIRMED_MANUAL_OPERATOR", "current_caller": "operator invoking yandex-fleet-scraper verify:session; authenticated CRM browser-auth relay via yandex-fleet-scraper/src/browser-auth-session.ts" },
       "recurring": false,
       "cross_domain": false
     }

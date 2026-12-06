@@ -8,7 +8,7 @@
   },
   "noncanonical_review": {
     "path": "architecture/recovery/whole-project-dod/v2/NONCANONICAL_MIGRATION_CAPABILITY_DECISIONS_20260813.json",
-    "source_sha256": "486dada8211bc5f04410dce3c6216549f8980dc13547bbcfaa62b095e4f6994e",
+    "source_sha256": "be7f0527c04877a1ee49db0677e6669dfe1f6568034a32a84196512906461673",
     "reviewed_path_count": 29,
     "policy": "Noncanonical sites are materialized only from exact committed source-specific decisions; absent sites fail materialization."
   },
@@ -20,7 +20,7 @@
   },
   "denominator": {
     "non_test_migration_only_sites": 959,
-    "sorted_site_signatures_sha256": "d23fa9fdd9516c82576f6f71d7c9b9c802d88577bd8c55bfab5385e4658963cd"
+    "sorted_site_signatures_sha256": "dca700d8877540e5d65c19bf695d0d897d9c4a349cf9cef9d5ac36c16eae3909"
   },
   "authorizations": [
     {
@@ -8330,46 +8330,6 @@
       }
     },
     {
-      "capability_id": "mmc.migration-site.v1.fleet_operations.3aed049c6f4aece0",
-      "site_signature": "3aed049c6f4aece0568995212fe8e5eedc26086987374d715e7cf32583c067ac",
-      "status": "APPROVED",
-      "approved": true,
-      "source": {
-        "path": "deploy/docker-compose.production.yml",
-        "source_sha256": "29c8ed3d1bfa6c55da26142ca9e559dfd26207ce9dd2e14394b713daf28e2c86",
-        "line": 521,
-        "column": 54,
-        "method": "mixed-script-command:prisma db push"
-      },
-      "lifecycle": "MIGRATION",
-      "invocation": {
-        "production_reachability": "CONFIRMED_AUTOMATIC_DEPLOYMENT"
-      },
-      "functional_owner": "fleet_operations",
-      "target": {
-        "data_owner": "fleet_operations",
-        "writes": [
-          {
-            "kind": "SCHEMA",
-            "exact_name": "yandex-fleet-scraper/prisma/schema.prisma",
-            "operation": "mixed-script-command:prisma db push"
-          }
-        ]
-      },
-      "binding": {
-        "kind": "INDEPENDENT_EXACT_CAPABILITY",
-        "rationale": "The committed reviewed maintenance capability and exact source bytes jointly authorize only this site tuple.",
-        "evidence": [
-          "source_sha256:29c8ed3d1bfa6c55da26142ca9e559dfd26207ce9dd2e14394b713daf28e2c86",
-          "site_signature:3aed049c6f4aece0568995212fe8e5eedc26086987374d715e7cf32583c067ac",
-          "source_coordinate:deploy/docker-compose.production.yml:521:54",
-          "review_decision:architecture/recovery/whole-project-dod/v2/NONCANONICAL_MIGRATION_CAPABILITY_DECISIONS_20260813.json",
-          "lifecycle_evidence_status:REVIEWED_DEPLOYMENT_SCHEMA_COMMAND"
-        ],
-        "existing_capability_id": "mmc.reviewed.v1.fleet_operations.yandex_schema_db_push"
-      }
-    },
-    {
       "capability_id": "mmc.migration-site.v1.production_migration_authority.3b09db6394fa9a7a",
       "site_signature": "3b09db6394fa9a7aaf72f6c2af860f3c5fadbfef58cc013f3d02bf424bd4013e",
       "status": "APPROVED",
@@ -15748,6 +15708,46 @@
         "canonical_ordinal": 24,
         "artifact_sha256": "3e36bb6a5cc3c51e0854c734c0675ed45e20475fa0c36fffd236075f937bd63e",
         "repository_capture": "gravity-mvp/prisma/migrations/20260515180000_add_ai_call_models/migration.sql"
+      }
+    },
+    {
+      "capability_id": "mmc.migration-site.v1.fleet_operations.731c1e9f39e6dead",
+      "site_signature": "731c1e9f39e6deade1fdefbcaad0299587bd0a9cc39071596a075804e0deac11",
+      "status": "APPROVED",
+      "approved": true,
+      "source": {
+        "path": "deploy/docker-compose.production.yml",
+        "source_sha256": "71de4d650649c57eb2934d7a206933d0d4dd7a63971788ecb0c92b133d08f948",
+        "line": 527,
+        "column": 54,
+        "method": "mixed-script-command:prisma db push"
+      },
+      "lifecycle": "MIGRATION",
+      "invocation": {
+        "production_reachability": "CONFIRMED_AUTOMATIC_DEPLOYMENT"
+      },
+      "functional_owner": "fleet_operations",
+      "target": {
+        "data_owner": "fleet_operations",
+        "writes": [
+          {
+            "kind": "SCHEMA",
+            "exact_name": "yandex-fleet-scraper/prisma/schema.prisma",
+            "operation": "mixed-script-command:prisma db push"
+          }
+        ]
+      },
+      "binding": {
+        "kind": "INDEPENDENT_EXACT_CAPABILITY",
+        "rationale": "The committed reviewed maintenance capability and exact source bytes jointly authorize only this site tuple.",
+        "evidence": [
+          "source_sha256:71de4d650649c57eb2934d7a206933d0d4dd7a63971788ecb0c92b133d08f948",
+          "site_signature:731c1e9f39e6deade1fdefbcaad0299587bd0a9cc39071596a075804e0deac11",
+          "source_coordinate:deploy/docker-compose.production.yml:527:54",
+          "review_decision:architecture/recovery/whole-project-dod/v2/NONCANONICAL_MIGRATION_CAPABILITY_DECISIONS_20260813.json",
+          "lifecycle_evidence_status:REVIEWED_DEPLOYMENT_SCHEMA_COMMAND"
+        ],
+        "existing_capability_id": "mmc.reviewed.v1.fleet_operations.yandex_schema_db_push"
       }
     },
     {

@@ -1,8 +1,12 @@
 import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import { chromium } from 'playwright-extra';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { decryptFleetStorageState } from '../lib/session-state.js';
+import { createHash } from 'node:crypto';
+import type { FleetEnrollmentRevision } from './enroll-session.js';
 import {
     evaluateFleetVerification,
     extractFleetParkProof,
@@ -23,17 +27,23 @@ chromium.use(stealthPlugin());
  */
 const prisma = new PrismaClient();
 
-async function main(): Promise<void> {
-    const accountId = process.env.YFS_ACCOUNT_ID?.trim();
-    if (!accountId) throw new Error('YFS_ACCOUNT_ID is required.');
-    const parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS || process.env.YANDEX_PARK_ID);
+export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS), expectedEnrollmentRevision?: FleetEnrollmentRevision): Promise<void> {
+    if (parkIds.length !== 6) {
+        throw new Error('YFS_EXPECTED_PARK_IDS must contain exactly six unique park identifiers.');
+    }
 
     const account = await prisma.account.findUnique({
         where: { id: accountId },
-        select: { id: true, storageStateEncrypted: true },
+        select: { id: true, storageStateEncrypted: true, storageStateUpdatedAt: true },
     });
-    if (!account?.storageStateEncrypted) {
+    if (!account?.storageStateEncrypted || !account.storageStateUpdatedAt) {
         throw new Error('No enrolled Fleet session found; run npm run enroll:session first.');
+    }
+    const enrollmentRevision = account.storageStateUpdatedAt;
+    const storageStateHash = createHash('sha256').update(account.storageStateEncrypted).digest('hex');
+    if (expectedEnrollmentRevision && (enrollmentRevision.getTime() !== expectedEnrollmentRevision.updatedAt.getTime()
+        || storageStateHash !== expectedEnrollmentRevision.storageStateHash)) {
+        throw new Error('Fleet session changed before verification; retry authorization.');
     }
 
     const storageState = decryptFleetStorageState(account.storageStateEncrypted);
@@ -80,8 +90,8 @@ async function main(): Promise<void> {
             if (!result.ok) throw new Error(`Fleet provider verification failed for configured park (${result.reason})`);
         }
 
-        await prisma.account.update({
-            where: { id: account.id },
+        const activated = await prisma.account.updateMany({
+            where: { id: account.id, storageStateUpdatedAt: enrollmentRevision, storageStateEncrypted: account.storageStateEncrypted },
             data: {
                 storageStateVerifiedAt: new Date(),
                 verifiedParkIds: serializeVerifiedParkIds(parkIds),
@@ -90,10 +100,11 @@ async function main(): Promise<void> {
                 healthScore: 100,
             },
         });
+        if (activated.count !== 1) throw new Error('Fleet session changed during verification; retry authorization.');
         console.log(`Fleet provider session verified for ${parkIds.length} configured park(s); account activated.`);
     } catch (error) {
-        await prisma.account.update({
-            where: { id: account.id },
+        await prisma.account.updateMany({
+            where: { id: account.id, storageStateUpdatedAt: enrollmentRevision, storageStateEncrypted: account.storageStateEncrypted },
             data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
         }).catch(() => undefined);
         throw error;
@@ -103,9 +114,17 @@ async function main(): Promise<void> {
     }
 }
 
-main()
-    .catch((error: unknown) => {
-        console.error(error instanceof Error ? error.message : 'Fleet provider verification failed.');
-        process.exitCode = 1;
-    })
-    .finally(() => prisma.$disconnect());
+async function main(): Promise<void> {
+    const accountId = process.env.YFS_ACCOUNT_ID?.trim();
+    if (!accountId) throw new Error('YFS_ACCOUNT_ID is required.');
+    await verifyFleetSession(accountId);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    main()
+        .catch((error: unknown) => {
+            console.error(error instanceof Error ? error.message : 'Fleet provider verification failed.');
+            process.exitCode = 1;
+        })
+        .finally(() => prisma.$disconnect());
+}

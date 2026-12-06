@@ -41,6 +41,15 @@ and persists the exact normalized scope in `Account.verifiedParkIds`. Driver-act
 against that scope before opening provider pages. Missing, unreadable, expired, malformed, or ambiguous active
 sessions fail closed to `NEED_REAUTH`; no driver-action path falls back to an unbound `.bot_profile`. The verifier
 and scope guards were tested with synthetic observations; no provider login was performed.
+Partial update 2026-12-06: F-27 now exposes an on-demand browser-only Yandex login relay through the existing
+`/settings/api` integration-admin boundary. `yandex-fleet-scraper` owns the temporary Playwright context (seeded from
+the persistent `yfs_chrome_profile` volume), enrollment and six-park verification; CRM only proxies status, screenshot
+and input events after a verified Staff Session plus Integration Admin capability. Every internal relay request carries
+the dedicated Compose secret mounted at `/run/secrets/yfs_browser_auth_relay` and a bounded staff operator id; direct
+peer requests are rejected.
+The relay is internal to the Compose network, has one Account session with a bounded lifetime, never stores credentials
+or input events, and can only reach `ACTIVE` via the existing `enroll:session` → `verify:session` contract. No new auth
+system, public VNC/CDP port or Yandex credential source was introduced.
 
 # YOKO CRM — Engineering Map
 

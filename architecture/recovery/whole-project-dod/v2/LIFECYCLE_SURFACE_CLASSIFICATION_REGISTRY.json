@@ -17,20 +17,20 @@
       "lifecycle": "OPERATIONAL_SCRIPT",
       "disposition": "ACTIVE",
       "production_capability": "CONFIRMED_MANUAL_OPERATOR",
-      "rationale": "Fleet Operations enrollment command captures the Owner's persistent Playwright profile, encrypts it with STORAGESTATE_ENC_KEY and clears prior provider verification. It never activates an account or performs provider mutations; activation remains exclusively gated by verify:session.",
+      "rationale": "Fleet Operations enrollment command captures the Owner's persistent Playwright profile, encrypts it with STORAGESTATE_ENC_KEY and clears prior provider verification. It never activates an account or performs provider mutations; activation remains exclusively gated by verify:session. The same exact script is invoked by the authenticated CRM browser-auth relay; both callers are bounded by the same Account write contract.",
       "classification_artifact": "docs/CRM_ENGINEERING_MAP.md",
       "functional_owner": "fleet_operations",
-      "source_sha256": "b19258d7cabe6463ee56c1ff9cd30fc2ef6eb096ce2666b445ec846ac3ea043c"
+      "source_sha256": "b02c0138cab134177afdf9aea8fca79f319577410543e0964541e58214e40640"
     },
     {
       "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
       "lifecycle": "OPERATIONAL_SCRIPT",
       "disposition": "ACTIVE",
       "production_capability": "CONFIRMED_MANUAL_OPERATOR",
-      "rationale": "Fleet Operations read-only provider admission checks an allowlisted Fleet park-access JSON endpoint, affirmative capability evidence and the exact configured park scope before setting Account ACTIVE. Failures clear verification and scope; no provider mutation is performed.",
+      "rationale": "Fleet Operations read-only provider admission checks an allowlisted Fleet park-access JSON endpoint, affirmative capability evidence and the exact configured park scope before setting Account ACTIVE. Failures clear verification and scope; no provider mutation is performed. The same exact script is invoked by the authenticated CRM browser-auth relay; both callers are bounded by the same Account write contract.",
       "classification_artifact": "docs/CRM_ENGINEERING_MAP.md",
       "functional_owner": "fleet_operations",
-      "source_sha256": "6f43390e99a816026d4031ffc550949ec0b0e4e1c000148fa0808df4bf4f9bf8"
+      "source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299"
     },
     {
       "path": "deploy/nginx/entrypoint.d/20-install-auth-files.sh",
@@ -1292,7 +1292,7 @@
       "rationale": "Production compose executes the Yandex fleet Prisma schema command during deployment, so its database write is migration-only rather than application runtime.",
       "classification_artifact": "architecture/recovery/whole-project-dod/v2/NONCANONICAL_MIGRATION_CAPABILITY_DECISIONS_20260813.json",
       "functional_owner": "fleet_operations",
-      "source_sha256": "29c8ed3d1bfa6c55da26142ca9e559dfd26207ce9dd2e14394b713daf28e2c86"
+      "source_sha256": "71de4d650649c57eb2934d7a206933d0d4dd7a63971788ecb0c92b133d08f948"
     },
     {
       "path": "gravity-mvp/add_partial_index.sql",

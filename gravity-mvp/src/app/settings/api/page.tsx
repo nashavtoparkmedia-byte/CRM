@@ -1,5 +1,6 @@
 import { getApiConnections } from '@/modules/fleet-operations/public/v1/yandex-fleet-operations'
 import ApiListClient from '@/modules/fleet-operations/public/v1/client-ui/ApiListClient'
+import YandexBrowserAuthClient from './YandexBrowserAuthClient'
 import {
     Table,
     TableBody,
@@ -135,6 +136,9 @@ export default async function ApiSettingsPage() {
             <div className="flex flex-col gap-10 pb-[12px] animate-in fade-in duration-500 mt-6">
                 {/* Primary Settings */}
                 <ApiListClient initialConnections={connections} />
+
+                {/* Browser-only YFS login uses the existing persistent Account lifecycle. */}
+                <YandexBrowserAuthClient />
 
                 {/* Reference Table */}
                 <div className="flex flex-col gap-[4px]">

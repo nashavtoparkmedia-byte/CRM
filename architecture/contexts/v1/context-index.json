@@ -38,7 +38,7 @@
     {
       "context": "fleet_operations",
       "path": "architecture/contexts/v1/manifests/fleet_operations.json",
-      "sha256": "afd1b3fd4337a8694d20e8ada3c86690d7d0e081cfca35af9f6e5dd4daa80334"
+      "sha256": "2fa5ade8f54d963639824fe71dcd38b119f5566ebf24fef8ecbd20fb83ae3841"
     },
     {
       "context": "identity_access",
@@ -124,7 +124,7 @@
     },
     "lifecycle_surface_registry": {
       "path": "architecture/recovery/whole-project-dod/v2/LIFECYCLE_SURFACE_CLASSIFICATION_REGISTRY.json",
-      "sha256": "ac940a9e98fc0448fbb3b5b6b89b67f989a026261b6120ea2056484d8ec4557c"
+      "sha256": "9881ddceca9fed69700a9b91f587adea84a5f3ec8fe447acbd640f68d05dc445"
     },
     "module_inventory": {
       "path": "architecture/evidence/v1/module-inventory.json",
@@ -159,7 +159,7 @@
     },
     "executable_path_ownership_coverage": {
       "path": "architecture/contexts/v1/executable-path-ownership-coverage.json",
-      "sha256": "3ced374f041c3e9dd00001528bb4c599555f74cdee6ba719972dd371224a3165"
+      "sha256": "3f7d5feb4cfd7f9146334e2b2b62049d218c4749a966933a7b0eeeb081970cef"
     },
     "executable_path_ownership_current_dependencies": {
       "path": "architecture/contexts/v1/executable-path-ownership-current-dependencies.json",
@@ -167,11 +167,11 @@
     },
     "final_dependency_current": {
       "path": "architecture/contexts/v1/final-dependency-current.json",
-      "sha256": "dede31fe7f03878dddf7d64708e62cccf0c2ba06e7c3a83036f9ae65057020ca"
+      "sha256": "e50910fbf85ebeb4881fb97c295c471dfd5973b9e38d7222bd46df80e81f7720"
     },
     "final_dependency_source": {
       "path": "architecture/contexts/v1/final-dependency-source.json",
-      "sha256": "c66f76a2041c138aa7ab514ce33b71a012fe1dd67213271a9f0d5033adb63306"
+      "sha256": "777cb3d6886374f90c3f614d0bee9f33c331b3d17f98e5ca89c42dbfef8efeaf"
     },
     "foreign_write_migration_plan": {
       "path": "architecture/contexts/v1/foreign-write-migration-plan.json",

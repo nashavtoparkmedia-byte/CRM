@@ -14,7 +14,7 @@
       "lifecycle_evidence_status": "REVIEWED_DEPLOYMENT_SCHEMA_COMMAND",
       "rationale": "Production compose executes the Yandex fleet Prisma schema command during deployment, so its database write is migration-only rather than application runtime.",
       "expected_site_signatures": [
-        "3aed049c6f4aece0568995212fe8e5eedc26086987374d715e7cf32583c067ac"
+        "731c1e9f39e6deade1fdefbcaad0299587bd0a9cc39071596a075804e0deac11"
       ]
     },
     {
@@ -492,10 +492,10 @@
       "review_rationale": "Explicit one-shot script creates and indexes only scenario_field_settings under operator invocation."
     },
     {
-      "site_signature": "3aed049c6f4aece0568995212fe8e5eedc26086987374d715e7cf32583c067ac",
+      "site_signature": "731c1e9f39e6deade1fdefbcaad0299587bd0a9cc39071596a075804e0deac11",
       "path": "deploy/docker-compose.production.yml",
-      "source_sha256": "29c8ed3d1bfa6c55da26142ca9e559dfd26207ce9dd2e14394b713daf28e2c86",
-      "line": 521,
+      "source_sha256": "71de4d650649c57eb2934d7a206933d0d4dd7a63971788ecb0c92b133d08f948",
+      "line": 527,
       "column": 54,
       "method": "mixed-script-command:prisma db push",
       "functional_owner": "fleet_operations",
