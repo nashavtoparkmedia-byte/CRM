@@ -5341,7 +5341,7 @@
       "current": {
         "tracked_executable_surfaces": 2914,
         "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
-        "coverage_sha256": "f6a35342c55f4315cd08ef7061ed795cc6c1af48c1d3bb89e6911da5de4241bf"
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
       },
       "source_hash_rebinds": [],
       "unassigned_tracked_surfaces": [
