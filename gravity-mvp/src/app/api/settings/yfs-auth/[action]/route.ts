@@ -102,7 +102,10 @@ async function proxy(request: Request, params: { action: string }) {
             },
             body: body || undefined,
             cache: 'no-store',
-            signal: AbortSignal.timeout(20_000),
+            // A fresh YFS session may take up to 30s to open Fleet. Keep the
+            // CRM proxy alive long enough to return the relay nonce; otherwise
+            // the scraper can own an orphaned session the browser cannot resume.
+            signal: AbortSignal.timeout(60_000),
         })
         const contentType = upstream.headers.get('content-type') || 'application/json'
         const payload = await upstream.arrayBuffer()

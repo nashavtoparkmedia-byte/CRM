@@ -5396,16 +5396,16 @@
         {
           "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
           "previous_source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35",
-          "current_source_sha256": "b02e786cbf6511ac1f01e84f09d39c4e3b7327ab28c34c2de84e20c50de7c131",
+          "current_source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
           "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
           "review_rationale": "The verifier no longer accepts the legacy single-park fallback and therefore cannot activate an account without the explicitly configured park scope; provider proof and the existing fail-closed transition remain unchanged."
         },
         {
           "path": "yandex-fleet-scraper/src/scripts/enroll-session.ts",
           "previous_source_sha256": "6ea81c6a9fe80b0bca82d44e6dfe064929299b5828e86f89aafa77191b87caac",
-          "current_source_sha256": "ad0b7a71926a5c036c0e741673b21ae63528b29282685cd25c13374be45e288b",
+          "current_source_sha256": "b02c0138cab134177afdf9aea8fca79f319577410543e0964541e58214e40640b",
           "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
-          "review_rationale": "Enrollment now returns the exact storage-state revision timestamp it wrote, allowing the existing verifier to reject a concurrent replacement; encryption, ownership and account state semantics remain unchanged."
+          "review_rationale": "Enrollment now returns the exact storage-state revision timestamp and a hash of the encrypted state it wrote, allowing the existing verifier to reject same-millisecond or concurrent replacement; encryption, ownership and account state semantics remain unchanged."
         }
       ],
       "unassigned_tracked_surfaces": [],

@@ -5,6 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import { chromium } from 'playwright-extra';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { encryptFleetStorageState } from '../lib/session-state.js';
+import { createHash } from 'node:crypto';
 
 chromium.use(stealthPlugin());
 
@@ -19,7 +20,9 @@ chromium.use(stealthPlugin());
  */
 const prisma = new PrismaClient();
 
-export async function enrollFleetSession(accountId: string, profileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile')): Promise<Date> {
+export type FleetEnrollmentRevision = { updatedAt: Date; storageStateHash: string };
+
+export async function enrollFleetSession(accountId: string, profileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile')): Promise<FleetEnrollmentRevision> {
     const account = await prisma.account.findUnique({ where: { id: accountId }, select: { id: true } });
     if (!account) throw new Error('YFS account was not found.');
 
@@ -34,6 +37,7 @@ export async function enrollFleetSession(accountId: string, profileDir = process
             throw new Error('No persisted Fleet session found; complete npm run login before enrollment.');
         }
         const encrypted = encryptFleetStorageState(state);
+        const storageStateHash = createHash('sha256').update(encrypted).digest('hex');
         const enrolledAt = new Date();
         await prisma.account.update({
             where: { id: account.id },
@@ -48,7 +52,7 @@ export async function enrollFleetSession(accountId: string, profileDir = process
             },
         });
         console.log('Fleet session enrolled; provider verification is required before activation.');
-        return enrolledAt;
+        return { updatedAt: enrolledAt, storageStateHash };
     } finally {
         await context.close().catch(() => undefined);
     }

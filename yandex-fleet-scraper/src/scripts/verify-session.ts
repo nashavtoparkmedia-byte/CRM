@@ -5,6 +5,8 @@ import { PrismaClient } from '@prisma/client';
 import { chromium } from 'playwright-extra';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import { decryptFleetStorageState } from '../lib/session-state.js';
+import { createHash } from 'node:crypto';
+import type { FleetEnrollmentRevision } from './enroll-session.js';
 import {
     evaluateFleetVerification,
     extractFleetParkProof,
@@ -25,7 +27,7 @@ chromium.use(stealthPlugin());
  */
 const prisma = new PrismaClient();
 
-export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS), expectedEnrollmentRevision?: Date): Promise<void> {
+export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS), expectedEnrollmentRevision?: FleetEnrollmentRevision): Promise<void> {
     if (parkIds.length !== 6) {
         throw new Error('YFS_EXPECTED_PARK_IDS must contain exactly six unique park identifiers.');
     }
@@ -38,7 +40,9 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
         throw new Error('No enrolled Fleet session found; run npm run enroll:session first.');
     }
     const enrollmentRevision = account.storageStateUpdatedAt;
-    if (expectedEnrollmentRevision && enrollmentRevision.getTime() !== expectedEnrollmentRevision.getTime()) {
+    const storageStateHash = createHash('sha256').update(account.storageStateEncrypted).digest('hex');
+    if (expectedEnrollmentRevision && (enrollmentRevision.getTime() !== expectedEnrollmentRevision.updatedAt.getTime()
+        || storageStateHash !== expectedEnrollmentRevision.storageStateHash)) {
         throw new Error('Fleet session changed before verification; retry authorization.');
     }
 
@@ -87,7 +91,7 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
         }
 
         const activated = await prisma.account.updateMany({
-            where: { id: account.id, storageStateUpdatedAt: enrollmentRevision },
+            where: { id: account.id, storageStateUpdatedAt: enrollmentRevision, storageStateEncrypted: account.storageStateEncrypted },
             data: {
                 storageStateVerifiedAt: new Date(),
                 verifiedParkIds: serializeVerifiedParkIds(parkIds),
@@ -100,7 +104,7 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
         console.log(`Fleet provider session verified for ${parkIds.length} configured park(s); account activated.`);
     } catch (error) {
         await prisma.account.updateMany({
-            where: { id: account.id, storageStateUpdatedAt: enrollmentRevision },
+            where: { id: account.id, storageStateUpdatedAt: enrollmentRevision, storageStateEncrypted: account.storageStateEncrypted },
             data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
         }).catch(() => undefined);
         throw error;

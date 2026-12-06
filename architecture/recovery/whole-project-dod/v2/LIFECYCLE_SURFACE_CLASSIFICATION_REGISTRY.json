@@ -20,7 +20,7 @@
       "rationale": "Fleet Operations enrollment command captures the Owner's persistent Playwright profile, encrypts it with STORAGESTATE_ENC_KEY and clears prior provider verification. It never activates an account or performs provider mutations; activation remains exclusively gated by verify:session.",
       "classification_artifact": "docs/CRM_ENGINEERING_MAP.md",
       "functional_owner": "fleet_operations",
-      "source_sha256": "6ea81c6a9fe80b0bca82d44e6dfe064929299b5828e86f89aafa77191b87caac"
+      "source_sha256": "b02c0138cab134177afdf9aea8fca79f319577410543e0964541e58214e40640b"
     },
     {
       "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
@@ -30,7 +30,7 @@
       "rationale": "Fleet Operations read-only provider admission checks an allowlisted Fleet park-access JSON endpoint, affirmative capability evidence and the exact configured park scope before setting Account ACTIVE. Failures clear verification and scope; no provider mutation is performed.",
       "classification_artifact": "docs/CRM_ENGINEERING_MAP.md",
       "functional_owner": "fleet_operations",
-      "source_sha256": "b02e786cbf6511ac1f01e84f09d39c4e3b7327ab28c34c2de84e20c50de7c131"
+      "source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299"
     },
     {
       "path": "deploy/nginx/entrypoint.d/20-install-auth-files.sh",

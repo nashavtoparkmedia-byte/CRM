@@ -79,11 +79,24 @@ export function isBlockedOperationalUrl(rawUrl: string): boolean {
 export function isAllowedLoginRequest(rawUrl: string): boolean {
     try {
         const url = new URL(rawUrl);
-        if (url.hostname === 'passport.yandex.ru') return true;
+        if (url.protocol === 'https:' && url.hostname === 'passport.yandex.ru') return true;
         if (url.protocol === 'https:' && ['yastatic.net', 'avatars.mds.yandex.net'].includes(url.hostname)) return true;
         if (url.hostname !== 'fleet.yandex.ru' || url.protocol !== 'https:') return false;
         return isLoginCeremonyUrl(rawUrl)
             || /^\/(?:_next|static|assets|favicon(?:\.ico)?|api\/(?:auth|login|oauth))(?:\/|$)/u.test(url.pathname);
+    } catch { return false; }
+}
+
+/**
+ * Redirect targets are checked before Chromium receives the redirect. This is
+ * intentionally separate from isAllowedLoginRequest so a same-origin login
+ * page cannot bounce the relay into Fleet operational pages or an API.
+ */
+export function isAllowedLoginRedirect(rawFromUrl: string, rawToUrl: string, status: number): boolean {
+    if (status < 300 || status >= 400) return true;
+    try {
+        const target = new URL(rawToUrl, rawFromUrl);
+        return isAllowedLoginRequest(target.href);
     } catch { return false; }
 }
 
@@ -170,7 +183,25 @@ export class BrowserAuthSessionManager {
                         || target.hostname === 'yastatic.net'
                         || target.hostname === 'avatars.mds.yandex.net'
                     );
-                    if (allowed) return route.continue();
+                    if (allowed) {
+                        // Do not hand a navigation redirect to Chromium before
+                        // its destination has passed the same allowlist. A
+                        // redirect to a Fleet operational/API URL is blocked
+                        // before that document is requested.
+                        if (route.request().isNavigationRequest()) {
+                            const response = await route.fetch({ maxRedirects: 0 });
+                            const location = response.headers()['location'];
+                            if (location && !isAllowedLoginRedirect(target.href, location, response.status())) {
+                                if (isBlockedOperationalUrl(new URL(location, target.href).href)
+                                    && activeSession?.state === 'RUNNING') {
+                                    void this.finish(accountId, operatorId, relayId).catch(() => undefined);
+                                }
+                                return route.abort('blockedbyclient');
+                            }
+                            return route.fulfill({ response });
+                        }
+                        return route.continue();
+                    }
                 } catch { /* reject malformed targets */ }
                 return route.abort('blockedbyclient');
                 });
@@ -311,7 +342,7 @@ export class BrowserAuthSessionManager {
         return session.finishPromise;
     }
 
-    async cancel(accountId: string, operatorId: string, relayId: string, reason = 'cancelled'): Promise<'CANCELLED' | 'ACTIVE'> {
+    async cancel(accountId: string, operatorId: string, relayId: string, reason = 'cancelled'): Promise<'CANCELLED' | 'ACTIVE' | 'FAILED'> {
         const session = this.owned(accountId, operatorId, relayId);
         if (!session) return 'CANCELLED';
         // A verification already in progress owns the profile and account
@@ -319,7 +350,9 @@ export class BrowserAuthSessionManager {
         // timeout/cancel request.
         if (session.finishPromise) {
             await session.finishPromise.catch(() => undefined);
-            return session.state === 'ACTIVE' ? 'ACTIVE' : 'CANCELLED';
+            if (session.state === 'ACTIVE') return 'ACTIVE';
+            if (session.state === 'FAILED') return 'FAILED';
+            return 'CANCELLED';
         }
         session.state = 'CANCELLED';
         session.error = reason;

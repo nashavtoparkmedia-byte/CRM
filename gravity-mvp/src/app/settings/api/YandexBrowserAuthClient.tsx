@@ -62,6 +62,7 @@ export default function YandexBrowserAuthClient() {
                 const payload = await response.json();
                 setImage(`data:${payload.mimeType};base64,${payload.image}`);
             } else if (!cancelled) {
+                setImage(null);
                 void refresh();
             }
         };
