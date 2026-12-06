@@ -60,7 +60,7 @@ type SessionRecord = {
 const MAX_INPUT_TEXT = 512;
 const LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
 
-function isLoginCeremonyUrl(rawUrl: string): boolean {
+export function isLoginCeremonyUrl(rawUrl: string): boolean {
     try {
         const url = new URL(rawUrl);
         if (url.protocol !== 'https:' || !['fleet.yandex.ru', 'passport.yandex.ru'].includes(url.hostname)) return false;
@@ -68,7 +68,7 @@ function isLoginCeremonyUrl(rawUrl: string): boolean {
     } catch { return false; }
 }
 
-function isBlockedOperationalUrl(rawUrl: string): boolean {
+export function isBlockedOperationalUrl(rawUrl: string): boolean {
     try {
         const url = new URL(rawUrl);
         return url.hostname === 'fleet.yandex.ru'
@@ -76,7 +76,7 @@ function isBlockedOperationalUrl(rawUrl: string): boolean {
     } catch { return true; }
 }
 
-function isAllowedLoginRequest(rawUrl: string): boolean {
+export function isAllowedLoginRequest(rawUrl: string): boolean {
     try {
         const url = new URL(rawUrl);
         if (url.hostname === 'passport.yandex.ru') return true;

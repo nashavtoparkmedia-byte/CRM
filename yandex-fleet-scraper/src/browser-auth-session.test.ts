@@ -1,4 +1,4 @@
-import { validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
+import { isAllowedLoginRequest, isBlockedOperationalUrl, isLoginCeremonyUrl, validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
 
 describe('browser-only Yandex auth relay input contract', () => {
     it('accepts bounded click and keyboard events', () => {
@@ -25,5 +25,17 @@ describe('browser-only Yandex auth relay input contract', () => {
         expect(validateBrowserAuthRelayHeaders({ ...valid, 'x-yfs-browser-auth-relay': 'wrong' }, 'relay-secret')).toBeNull();
         expect(validateBrowserAuthRelayHeaders({ ...valid, 'x-yfs-browser-auth-operator': 'staff id' }, 'relay-secret')).toBeNull();
         expect(validateBrowserAuthRelayHeaders(valid, undefined)).toBeNull();
+    });
+
+    it('allows only login/MFA traffic and blocks operational Fleet documents and APIs', () => {
+        expect(isLoginCeremonyUrl('https://fleet.yandex.ru/')).toBe(true);
+        expect(isLoginCeremonyUrl('https://passport.yandex.ru/auth/')).toBe(true);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru/login')).toBe(true);
+        expect(isAllowedLoginRequest('https://yastatic.net/some/login-asset.js')).toBe(true);
+        expect(isBlockedOperationalUrl('https://fleet.yandex.ru/contractors/scoring')).toBe(true);
+        expect(isBlockedOperationalUrl('https://fleet.yandex.ru/api/v1/parks')).toBe(true);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru/contractors/scoring')).toBe(false);
+        expect(isAllowedLoginRequest('https://fleet.yandex.ru/api/v1/parks')).toBe(false);
+        expect(isAllowedLoginRequest('https://evil.example/')).toBe(false);
     });
 });
