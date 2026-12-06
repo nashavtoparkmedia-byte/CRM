@@ -72,8 +72,19 @@ function isBlockedOperationalUrl(rawUrl: string): boolean {
     try {
         const url = new URL(rawUrl);
         return url.hostname === 'fleet.yandex.ru'
-            && /^\/(?:map|drivers|contractors|orders|api\/(?:parks|drivers|contractors|orders))(?:\/|$)/u.test(url.pathname);
+            && /^\/(?:map|drivers|contractors|orders|api\/(?:v1\/)?(?:parks|drivers|contractors|orders))(?:\/|$)/u.test(url.pathname);
     } catch { return true; }
+}
+
+function isAllowedLoginRequest(rawUrl: string): boolean {
+    try {
+        const url = new URL(rawUrl);
+        if (url.hostname === 'passport.yandex.ru') return true;
+        if (url.protocol === 'https:' && ['yastatic.net', 'avatars.mds.yandex.net'].includes(url.hostname)) return true;
+        if (url.hostname !== 'fleet.yandex.ru' || url.protocol !== 'https:') return false;
+        return isLoginCeremonyUrl(rawUrl)
+            || /^\/(?:_next|static|assets|favicon(?:\.ico)?|api\/(?:auth|login|oauth))(?:\/|$)/u.test(url.pathname);
+    } catch { return false; }
 }
 
 export function validateBrowserAuthInput(input: unknown): BrowserAuthInput {
@@ -139,10 +150,18 @@ export class BrowserAuthSessionManager {
                 await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
                 throw error;
             }
-            await context.route('**/*', async route => {
+            let activeSession: SessionRecord | null = null;
+            let page: Page;
+            try {
+                await context.route('**/*', async route => {
                 try {
                     const target = new URL(route.request().url());
-                    if (isBlockedOperationalUrl(target.href) && route.request().resourceType() !== 'document') return route.abort('blockedbyclient');
+                    if (!isAllowedLoginRequest(target.href)) {
+                        if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
+                            void this.finish(accountId, operatorId, relayId).catch(() => undefined);
+                        }
+                        return route.abort('blockedbyclient');
+                    }
                     const allowed = target.protocol === 'https:' && (
                         target.hostname === 'fleet.yandex.ru'
                         || target.hostname === 'passport.yandex.ru'
@@ -152,14 +171,19 @@ export class BrowserAuthSessionManager {
                     if (allowed) return route.continue();
                 } catch { /* reject malformed targets */ }
                 return route.abort('blockedbyclient');
-            });
-            await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
-            context.on('page', page => {
+                });
+                await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
+                context.on('page', page => {
                 page.on('download', download => { void download.cancel().catch(() => undefined); });
                 if (context.pages().length > 1) void page.close().catch(() => undefined);
-            });
-            const page = context.pages()[0] ?? await context.newPage();
-            page.on('download', download => { void download.cancel().catch(() => undefined); });
+                });
+                page = context.pages()[0] ?? await context.newPage();
+                page.on('download', download => { void download.cancel().catch(() => undefined); });
+            } catch (error) {
+                await context.close().catch(() => undefined);
+                await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
+                throw error;
+            }
             const session: SessionRecord = {
             accountId,
             operatorId,
@@ -173,6 +197,7 @@ export class BrowserAuthSessionManager {
             finishPromise: null,
             timeout: null,
             };
+            activeSession = session;
             this.sessions.set(accountId, session);
             page.on('framenavigated', frame => {
                 if (frame !== page.mainFrame() || this.sessions.get(accountId) !== session) return;
@@ -254,8 +279,8 @@ export class BrowserAuthSessionManager {
             try {
                 const parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS);
                 if (parkIds.length !== 6) throw new Error('YFS_EXPECTED_PARK_IDS must contain exactly six unique park identifiers.');
-                await enrollFleetSession(accountId, session.profileDir);
-                await verifyFleetSession(accountId, parkIds);
+                const enrollmentRevision = await enrollFleetSession(accountId, session.profileDir);
+                await verifyFleetSession(accountId, parkIds, enrollmentRevision);
                 session.state = 'ACTIVE';
             } catch (error: unknown) {
                 session.error = error instanceof Error ? error.message : 'Fleet verification failed.';
@@ -269,15 +294,15 @@ export class BrowserAuthSessionManager {
         return session.finishPromise;
     }
 
-    async cancel(accountId: string, operatorId: string, relayId: string, reason = 'cancelled'): Promise<void> {
+    async cancel(accountId: string, operatorId: string, relayId: string, reason = 'cancelled'): Promise<'CANCELLED' | 'ACTIVE'> {
         const session = this.owned(accountId, operatorId, relayId);
-        if (!session) return;
+        if (!session) return 'CANCELLED';
         // A verification already in progress owns the profile and account
         // transition. Do not remove its record or race its cleanup with a
         // timeout/cancel request.
         if (session.finishPromise) {
             await session.finishPromise.catch(() => undefined);
-            return;
+            return 'ACTIVE';
         }
         session.state = 'CANCELLED';
         session.error = reason;
@@ -285,6 +310,7 @@ export class BrowserAuthSessionManager {
         await session.context.close().catch(() => undefined);
         await this.cleanupProfile(session);
         if (this.sessions.get(accountId) === session) this.sessions.delete(accountId);
+        return 'CANCELLED';
     }
 
     get(accountId: string, operatorId: string, relayId: string): { state: BrowserAuthStatus; startedAt: string; error: string | null } | null {

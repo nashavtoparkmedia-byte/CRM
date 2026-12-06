@@ -40,12 +40,11 @@ Staff Session plus integration-admin capability. The YFS service reads
 `STORAGESTATE_ENC_KEY`; values must be provisioned by the production operator
 without being copied into CRM or logs.
 
-Before starting the stack, the operator supplies a root-owned mode-0640 file
-with the runtime UID (1000) as its read-only group through
-`YFS_BROWSER_AUTH_RELAY_SECRET_FILE`; this is required because local Compose
-file secrets preserve the source file ownership. Compose mounts it only into
-`crm-gravity-mvp` and `crm-yfs-api`. The bearer itself is never placed in the
-shared `.env.production` file.
+Before starting the stack, the deployment environment supplies
+`YFS_BROWSER_AUTH_RELAY_SECRET` to the Compose secret source (not to any container
+environment). Compose mounts the in-memory secret only into `crm-gravity-mvp`
+and `crm-yfs-api`; the bearer is never placed in the shared `.env.production`
+file and is readable regardless of either image's internal UID/GID.
 
 `verify:session` remains the only path that can set `Account.ACTIVE` and
 `storageStateVerifiedAt`. It requires positive provider evidence for each

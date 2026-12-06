@@ -376,8 +376,8 @@ fastify.post('/admin/browser-auth/finish', async (request, reply) => {
 fastify.post('/admin/browser-auth/cancel', async (request, reply) => {
     const operatorId = browserAuthRelayOperator(request, reply);
     if (!operatorId) return;
-    await browserAuthSessions.cancel(browserAuthAccountId(), operatorId.operatorId, operatorId.relayId);
-    return reply.send({ ok: true, state: 'CANCELLED' });
+    const state = await browserAuthSessions.cancel(browserAuthAccountId(), operatorId.operatorId, operatorId.relayId);
+    return reply.send({ ok: true, state });
 });
 
 // Admin / Queue Stats

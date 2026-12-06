@@ -109,7 +109,14 @@ async function proxy(request: Request, params: { action: string }) {
             status: upstream.status,
             headers: { 'content-type': contentType, 'cache-control': 'no-store' },
         })
-        if (params.action === 'finish' || params.action === 'cancel') {
+        let rotateRelay = params.action === 'finish' || params.action === 'cancel'
+        if (params.action === 'status' && upstream.ok) {
+            try {
+                const state = JSON.parse(new TextDecoder().decode(payload)).state
+                rotateRelay = state !== 'RUNNING' && state !== 'VERIFYING'
+            } catch { rotateRelay = false }
+        }
+        if (rotateRelay && upstream.ok) {
             cookieStore.set(RELAY_SESSION_COOKIE, randomUUID(), {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',

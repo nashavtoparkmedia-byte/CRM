@@ -25,7 +25,7 @@ chromium.use(stealthPlugin());
  */
 const prisma = new PrismaClient();
 
-export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS)): Promise<void> {
+export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS), expectedEnrollmentRevision?: Date): Promise<void> {
     if (parkIds.length !== 6) {
         throw new Error('YFS_EXPECTED_PARK_IDS must contain exactly six unique park identifiers.');
     }
@@ -38,6 +38,9 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
         throw new Error('No enrolled Fleet session found; run npm run enroll:session first.');
     }
     const enrollmentRevision = account.storageStateUpdatedAt;
+    if (expectedEnrollmentRevision && enrollmentRevision.getTime() !== expectedEnrollmentRevision.getTime()) {
+        throw new Error('Fleet session changed before verification; retry authorization.');
+    }
 
     const storageState = decryptFleetStorageState(account.storageStateEncrypted);
     const browser = await chromium.launch({

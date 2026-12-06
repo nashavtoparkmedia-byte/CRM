@@ -19,7 +19,7 @@ chromium.use(stealthPlugin());
  */
 const prisma = new PrismaClient();
 
-export async function enrollFleetSession(accountId: string, profileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile')): Promise<void> {
+export async function enrollFleetSession(accountId: string, profileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile')): Promise<Date> {
     const account = await prisma.account.findUnique({ where: { id: accountId }, select: { id: true } });
     if (!account) throw new Error('YFS account was not found.');
 
@@ -34,11 +34,12 @@ export async function enrollFleetSession(accountId: string, profileDir = process
             throw new Error('No persisted Fleet session found; complete npm run login before enrollment.');
         }
         const encrypted = encryptFleetStorageState(state);
+        const enrolledAt = new Date();
         await prisma.account.update({
             where: { id: account.id },
             data: {
                 storageStateEncrypted: encrypted,
-                storageStateUpdatedAt: new Date(),
+                storageStateUpdatedAt: enrolledAt,
                 storageStateVerifiedAt: null,
                 verifiedParkIds: null,
                 state: 'NEED_REAUTH',
@@ -47,6 +48,7 @@ export async function enrollFleetSession(accountId: string, profileDir = process
             },
         });
         console.log('Fleet session enrolled; provider verification is required before activation.');
+        return enrolledAt;
     } finally {
         await context.close().catch(() => undefined);
     }
