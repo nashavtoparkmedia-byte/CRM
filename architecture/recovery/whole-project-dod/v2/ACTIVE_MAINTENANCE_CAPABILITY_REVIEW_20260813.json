@@ -50,7 +50,7 @@
       "p0_source_rebind_review": "Primary executor reviewed Compose diff: the migration command and target are unchanged; P0 changes shift the source hash, coordinate, and analyzer site signature.",
       "status": "APPROVED",
       "approved": true,
-      "source": { "path": "deploy/docker-compose.production.yml", "source_sha256": "3bf3ccaf99826f5e369c15d90fada4bb37060ad0c8947d82622ea8530aa48b0c", "entrypoint": "yandex-fleet-scraper production container command", "site_signatures": ["3459d29ba45959771eb10ae3c5cdd88326b949e5bb3d62bd0530c0311c30f472"] },
+      "source": { "path": "deploy/docker-compose.production.yml", "source_sha256": "71de4d650649c57eb2934d7a206933d0d4dd7a63971788ecb0c92b133d08f948", "entrypoint": "yandex-fleet-scraper production container command", "site_signatures": ["3459d29ba45959771eb10ae3c5cdd88326b949e5bb3d62bd0530c0311c30f472"] },
       "lifecycle": "MIGRATION",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_DEPLOYMENT_ENTRYPOINT",
       "lifecycle_evidence": "Production compose applies the checked scraper schema before starting the API.",

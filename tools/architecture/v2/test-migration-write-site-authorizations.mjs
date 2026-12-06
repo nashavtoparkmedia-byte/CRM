@@ -142,9 +142,11 @@ async function main() {
   try {
     const changedAnalysisPath = path.join(temporary, 'analysis.json')
     const outputPath = path.join(temporary, 'review.json')
+    const noncanonicalBase = analysis.write_sites.find(site => site.file === 'deploy/docker-compose.production.yml')
+    assert(noncanonicalBase, 'fresh analysis lacks a noncanonical migration fixture')
     const changedAnalysis = {
       ...analysis,
-      write_sites: [...analysis.write_sites, { ...plainSql, site_signature: 'f'.repeat(64), line: plainSql.line + 1 }],
+      write_sites: [...analysis.write_sites, { ...noncanonicalBase, site_signature: 'f'.repeat(64), line: noncanonicalBase.line + 1 }],
     }
     await writeFile(changedAnalysisPath, `${JSON.stringify(changedAnalysis)}\n`)
     const materialize = spawnSync(process.execPath, [
