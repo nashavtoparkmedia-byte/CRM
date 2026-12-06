@@ -17,7 +17,11 @@ credentials, Playwright storage state, screenshots, or input events.
    configured park. A failed or expired session remains `NEED_REAUTH`.
 
 The relay is single-account, single-session, in-memory and expires after 15
-minutes. Canceling or expiring a session closes the browser context. A session
+minutes. Each session is bound to the initiating verified Staff Session; other
+operators cannot read its screenshot or send input. The CRM-to-YFS hop carries
+the dedicated `YFS_BROWSER_AUTH_RELAY_SECRET` and a bounded operator id, and
+the YFS API rejects direct peer calls without both headers. Canceling or
+expiring a session closes the browser context and clears its timer. A session
 that is already being verified owns the profile until the verifier completes;
 this prevents a timeout/cancel race from interrupting enrollment.
 
@@ -26,8 +30,9 @@ this prevents a timeout/cancel race from interrupting enrollment.
 The API and worker mount the existing `yfs_chrome_profile` volume at
 `/app/.bot_profile`; no new credential store or public browser endpoint is
 introduced. Relay routes are reachable only through the internal Compose
-network and the existing integration-admin authorization boundary. The YFS
-service reads `YFS_ACCOUNT_ID`, `YFS_EXPECTED_PARK_IDS` and the existing
+network, require the service relay secret, and require the existing verified
+Staff Session plus integration-admin capability. The YFS service reads
+`YFS_ACCOUNT_ID`, the non-empty `YFS_EXPECTED_PARK_IDS` scope and the existing
 `STORAGESTATE_ENC_KEY`; values must be provisioned by the production operator
 without being copied into CRM or logs.
 

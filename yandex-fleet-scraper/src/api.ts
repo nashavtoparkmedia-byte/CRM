@@ -5,7 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import client from 'prom-client';
 import { createCheckHistoryQueueV1, createFleetRedisV1 } from './infrastructure/bullmq.js';
-import { BrowserAuthSessionManager, validateBrowserAuthInput } from './browser-auth-session.js';
+import { BrowserAuthSessionManager, validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
 
 const prisma = new PrismaClient();
 const fastify = Fastify({ logger: true });
@@ -291,15 +291,23 @@ function browserAuthAccountId(): string {
     return accountId;
 }
 
-fastify.get('/admin/browser-auth/status', async (_request, reply) => {
+function browserAuthRelayOperator(request: { headers: Record<string, string | string[] | undefined> }, reply: { code: (status: number) => { send: (body: unknown) => unknown } }): string | null {
+    const operator = validateBrowserAuthRelayHeaders(request.headers, process.env.YFS_BROWSER_AUTH_RELAY_SECRET?.trim());
+    if (!operator) reply.code(401).send({ error: 'Browser authorization relay is not authenticated.' });
+    return operator;
+}
+
+fastify.get('/admin/browser-auth/status', async (request, reply) => {
     try {
+        const operatorId = browserAuthRelayOperator(request, reply);
+        if (!operatorId) return;
         const accountId = browserAuthAccountId();
         const account = await prisma.account.findUnique({
             where: { id: accountId },
             select: { id: true, name: true, state: true, storageStateUpdatedAt: true, storageStateVerifiedAt: true, verifiedParkIds: true },
         });
         if (!account) return reply.code(404).send({ error: 'YFS account was not found.' });
-        const transient = browserAuthSessions.get(accountId);
+        const transient = browserAuthSessions.get(accountId, operatorId);
         return {
             accountId: account.id,
             name: account.name,
@@ -309,53 +317,63 @@ fastify.get('/admin/browser-auth/status', async (_request, reply) => {
             storageStateUpdatedAt: account.storageStateUpdatedAt,
             storageStateVerifiedAt: account.storageStateVerifiedAt,
             verifiedParkIds: parseVerifiedParkIds(account.verifiedParkIds),
-            expectedParkIds: (process.env.YFS_EXPECTED_PARK_IDS || process.env.YANDEX_PARK_ID || '')
+            expectedParkIds: (process.env.YFS_EXPECTED_PARK_IDS || '')
                 .split(',').map(value => value.trim()).filter(Boolean),
         };
     } catch (error: unknown) {
-        return reply.code(503).send({ error: error instanceof Error ? error.message : 'YFS status unavailable.' });
+        return reply.code(503).send({ error: 'YFS status unavailable.' });
     }
 });
 
-fastify.post('/admin/browser-auth/start', async (_request, reply) => {
+fastify.post('/admin/browser-auth/start', async (request, reply) => {
     try {
-        const result = await browserAuthSessions.start(browserAuthAccountId());
+        const operatorId = browserAuthRelayOperator(request, reply);
+        if (!operatorId) return;
+        const result = await browserAuthSessions.start(browserAuthAccountId(), operatorId);
         return reply.code(result.started ? 201 : 200).send(result);
     } catch (error: unknown) {
-        return reply.code(409).send({ error: error instanceof Error ? error.message : 'Unable to start Yandex login.' });
+        return reply.code(409).send({ error: 'Unable to start Yandex login.' });
     }
 });
 
-fastify.get('/admin/browser-auth/screenshot', async (_request, reply) => {
+fastify.get('/admin/browser-auth/screenshot', async (request, reply) => {
     try {
-        const image = await browserAuthSessions.screenshot(browserAuthAccountId());
+        const operatorId = browserAuthRelayOperator(request, reply);
+        if (!operatorId) return;
+        const image = await browserAuthSessions.screenshot(browserAuthAccountId(), operatorId);
         if (!image) return reply.code(404).send({ error: 'No active Yandex login session.' });
         return reply.send({ mimeType: 'image/jpeg', image: image.toString('base64') });
     } catch (error: unknown) {
-        return reply.code(503).send({ error: error instanceof Error ? error.message : 'Browser screenshot unavailable.' });
+        return reply.code(503).send({ error: 'Browser screenshot unavailable.' });
     }
 });
 
 fastify.post('/admin/browser-auth/input', async (request, reply) => {
     try {
-        await browserAuthSessions.input(browserAuthAccountId(), validateBrowserAuthInput(request.body));
+        const operatorId = browserAuthRelayOperator(request, reply);
+        if (!operatorId) return;
+        await browserAuthSessions.input(browserAuthAccountId(), operatorId, validateBrowserAuthInput(request.body));
         return reply.send({ ok: true });
     } catch (error: unknown) {
-        return reply.code(409).send({ error: error instanceof Error ? error.message : 'Browser input rejected.' });
+        return reply.code(409).send({ error: 'Browser input rejected.' });
     }
 });
 
-fastify.post('/admin/browser-auth/finish', async (_request, reply) => {
+fastify.post('/admin/browser-auth/finish', async (request, reply) => {
     try {
-        await browserAuthSessions.finish(browserAuthAccountId());
+        const operatorId = browserAuthRelayOperator(request, reply);
+        if (!operatorId) return;
+        await browserAuthSessions.finish(browserAuthAccountId(), operatorId);
         return reply.send({ ok: true, state: 'ACTIVE' });
     } catch {
         return reply.code(409).send({ ok: false, state: 'NEED_REAUTH', error: 'Yandex session verification failed.' });
     }
 });
 
-fastify.post('/admin/browser-auth/cancel', async (_request, reply) => {
-    await browserAuthSessions.cancel(browserAuthAccountId());
+fastify.post('/admin/browser-auth/cancel', async (request, reply) => {
+    const operatorId = browserAuthRelayOperator(request, reply);
+    if (!operatorId) return;
+    await browserAuthSessions.cancel(browserAuthAccountId(), operatorId);
     return reply.send({ ok: true, state: 'CANCELLED' });
 });
 

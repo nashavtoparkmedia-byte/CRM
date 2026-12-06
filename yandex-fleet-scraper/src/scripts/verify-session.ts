@@ -25,7 +25,7 @@ chromium.use(stealthPlugin());
  */
 const prisma = new PrismaClient();
 
-export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS || process.env.YANDEX_PARK_ID)): Promise<void> {
+export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS)): Promise<void> {
 
     const account = await prisma.account.findUnique({
         where: { id: accountId },

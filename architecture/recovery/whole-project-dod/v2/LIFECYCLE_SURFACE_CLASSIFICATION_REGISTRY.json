@@ -30,7 +30,7 @@
       "rationale": "Fleet Operations read-only provider admission checks an allowlisted Fleet park-access JSON endpoint, affirmative capability evidence and the exact configured park scope before setting Account ACTIVE. Failures clear verification and scope; no provider mutation is performed.",
       "classification_artifact": "docs/CRM_ENGINEERING_MAP.md",
       "functional_owner": "fleet_operations",
-      "source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35"
+      "source_sha256": "b695b4d3c5df29075358fbbc285d43e5eeb8a90981276c1e0e7095bbdb46014d"
     },
     {
       "path": "deploy/nginx/entrypoint.d/20-install-auth-files.sh",
@@ -1292,7 +1292,7 @@
       "rationale": "Production compose executes the Yandex fleet Prisma schema command during deployment, so its database write is migration-only rather than application runtime.",
       "classification_artifact": "architecture/recovery/whole-project-dod/v2/NONCANONICAL_MIGRATION_CAPABILITY_DECISIONS_20260813.json",
       "functional_owner": "fleet_operations",
-      "source_sha256": "3bf3ccaf99826f5e369c15d90fada4bb37060ad0c8947d82622ea8530aa48b0c"
+      "source_sha256": "8ea94911c13a91eb8be075829ce741dbc3cf12cce75650ef900a9a16fd8c291a"
     },
     {
       "path": "gravity-mvp/add_partial_index.sql",

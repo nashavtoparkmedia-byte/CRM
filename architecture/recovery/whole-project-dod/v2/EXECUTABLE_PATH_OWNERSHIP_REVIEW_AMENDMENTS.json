@@ -5361,6 +5361,57 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-relay-boundary-rebind-20261206",
+      "reviewed_at": "2026-12-06T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The relay hardening changes only exact source bytes in the already reviewed Compose and Fleet verification surfaces: a dedicated internal relay secret, required account and six-park scope configuration, and removal of the single-park environment fallback. Ownership, lifecycle, migration authority and provider mutation semantics remain unchanged.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the accepted browser-auth relay authority without rewriting the prior review."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "deploy/docker-compose.production.yml",
+          "previous_source_sha256": "3bf3ccaf99826f5e369c15d90fada4bb37060ad0c8947d82622ea8530aa48b0c",
+          "current_source_sha256": "8ea94911c13a91eb8be075829ce741dbc3cf12cce75650ef900a9a16fd8c291a",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "Compose adds only required relay/account/scope environment bindings for the existing YFS API and Gravity relay; no service, volume, port, polling or credential value is introduced."
+        },
+        {
+          "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+          "previous_source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35",
+          "current_source_sha256": "b695b4d3c5df29075358fbbc285d43e5eeb8a90981276c1e0e7095bbdb46014d",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The verifier no longer accepts the legacy single-park fallback and therefore cannot activate an account without the explicitly configured park scope; provider proof and the existing fail-closed transition remain unchanged."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }

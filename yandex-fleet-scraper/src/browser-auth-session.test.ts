@@ -1,4 +1,4 @@
-import { validateBrowserAuthInput } from './browser-auth-session.js';
+import { validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
 
 describe('browser-only Yandex auth relay input contract', () => {
     it('accepts bounded click and keyboard events', () => {
@@ -12,5 +12,17 @@ describe('browser-only Yandex auth relay input contract', () => {
         expect(() => validateBrowserAuthInput({ kind: 'key', key: '' })).toThrow('Unsupported browser input');
         expect(() => validateBrowserAuthInput({ kind: 'text', text: 'x'.repeat(513) })).toThrow('Unsupported browser input');
         expect(() => validateBrowserAuthInput({ kind: 'password', value: 'secret' })).toThrow('Unsupported browser input');
+    });
+
+    it('rejects direct relay calls and binds accepted calls to an operator', () => {
+        const valid = {
+            'x-yfs-browser-auth-relay': 'relay-secret',
+            'x-yfs-browser-auth-operator': 'staff-123',
+        };
+        expect(validateBrowserAuthRelayHeaders(valid, 'relay-secret')).toBe('staff-123');
+        expect(validateBrowserAuthRelayHeaders({}, 'relay-secret')).toBeNull();
+        expect(validateBrowserAuthRelayHeaders({ ...valid, 'x-yfs-browser-auth-relay': 'wrong' }, 'relay-secret')).toBeNull();
+        expect(validateBrowserAuthRelayHeaders({ ...valid, 'x-yfs-browser-auth-operator': 'staff id' }, 'relay-secret')).toBeNull();
+        expect(validateBrowserAuthRelayHeaders(valid, undefined)).toBeNull();
     });
 });
