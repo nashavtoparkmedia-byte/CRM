@@ -6,14 +6,14 @@
   },
   "observed": {
     "architecture_findings": 0,
-    "cross_context_imports": 1025,
-    "cross_context_imports_sha256": "5951c9f4cafbe5b6eea4dc1ad9bcabc07a2d9895f1cbcd6a2e7eb052c0d2c51e",
-    "scanned_files": 1932
+    "cross_context_imports": 1027,
+    "cross_context_imports_sha256": "141e1bb6ae2e48f6a39caf060d1cb3639ec8b32782122ab780fcd791b86fdb64",
+    "scanned_files": 1936
   },
   "public_surface_migrations": [],
   "relationship_projection": {
     "count": 73,
-    "sha256": "60d118575bd72c87b70842897c2cb01ee97626dcfbe18b882cc22b392f334256"
+    "sha256": "68af612871a9edaeefad3d0c52bae0969e08a5f5fa7bd758fe70cf0dcf2c24fa"
   },
   "schema": "yoko.crm.accepted-dependency-source.v1",
   "version": 1

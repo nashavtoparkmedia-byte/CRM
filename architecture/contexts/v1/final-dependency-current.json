@@ -1,10 +1,10 @@
 {
   "generated_from": "architecture/contexts/v1/final-dependency-source.json",
-  "source_sha256": "c66f76a2041c138aa7ab514ce33b71a012fe1dd67213271a9f0d5033adb63306",
+  "source_sha256": "777cb3d6886374f90c3f614d0bee9f33c331b3d17f98e5ca89c42dbfef8efeaf",
   "schema": "yoko.crm.final-dependency-current.v1",
   "summary": {
     "architecture_findings": 0,
-    "cross_context_imports": 1025,
+    "cross_context_imports": 1027,
     "forbidden_dependencies": 0,
     "public_surface_migrations": 0,
     "relationships": 73
