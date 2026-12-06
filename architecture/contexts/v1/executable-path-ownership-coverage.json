@@ -109,7 +109,7 @@
   ],
   "source": {
     "tracked_executable_surfaces": 2914,
-    "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f"
+    "tracked_inventory_sha256": "77f51f1a3bf6c79cc4697376a5c1a0499a43f329f3284dcaad3432b9bd394dcb"
   },
   "governed_exclusions": [
     {
@@ -292,11 +292,11 @@
     "decision_registry_sha256": "3141b3f5d77acb81e3e4f6736ac51b2ceb5d8e2500a12ebe5dc9328faff5e132",
     "baseline_coverage_path": "architecture/recovery/whole-project-dod/v2/EXECUTABLE_PATH_OWNERSHIP_COVERAGE_BASELINE_2108.json",
     "baseline_coverage_sha256": "bd7df022d08734ec500336907c4c1dadc6c6ac3c7f3df23c1df0d307a4cdfb29",
-    "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+    "tracked_inventory_sha256": "77f51f1a3bf6c79cc4697376a5c1a0499a43f329f3284dcaad3432b9bd394dcb",
     "exact_inventory_change_count": 4,
     "reviewed_assignment_count": 316,
     "amendments_path": "architecture/recovery/whole-project-dod/v2/EXECUTABLE_PATH_OWNERSHIP_REVIEW_AMENDMENTS.json",
-    "amendments_sha256": "7c3fff51aa84991f01611d965a96a5e22f3dfbddab7a1daac834c4818332b525",
-    "amendment_count": 70
+    "amendments_sha256": "3f4f149154b0bcbddd5510db73f479cbb37059fc1b3395245fda6e193106cc9e",
+    "amendment_count": 72
   }
 }
