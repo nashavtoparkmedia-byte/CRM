@@ -109,25 +109,23 @@ async function proxy(request: Request, params: { action: string }) {
         })
         const contentType = upstream.headers.get('content-type') || 'application/json'
         const payload = await upstream.arrayBuffer()
-        const response = new NextResponse(payload, {
+        let responsePayload: ArrayBuffer | Uint8Array = payload
+        let effectiveRelayId: string | null = null
+        if (params.action === 'start' && request.method === 'POST' && upstream.ok) {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(payload)) as { started?: unknown; status?: unknown; relayId?: unknown }
+                if (typeof parsed.relayId === 'string' && /^[A-Za-z0-9_-]{16,128}$/u.test(parsed.relayId)) effectiveRelayId = parsed.relayId
+                // The relay nonce is an HttpOnly cookie, not browser-visible
+                // response data. Keep the upstream contract minimal.
+                responsePayload = new TextEncoder().encode(JSON.stringify({ started: parsed.started, status: parsed.status }))
+            } catch { /* retain the opaque upstream response on malformed data */ }
+        }
+        const response = new NextResponse(responsePayload, {
             status: upstream.status,
             headers: { 'content-type': contentType, 'cache-control': 'no-store' },
         })
         if (params.action === 'start' && request.method === 'POST' && upstream.ok) {
-            let effectiveRelayId = startRelayId
-            try {
-                const parsed = JSON.parse(new TextDecoder().decode(payload)) as { relayId?: unknown }
-                if (typeof parsed.relayId === 'string' && /^[A-Za-z0-9_-]{16,128}$/u.test(parsed.relayId)) effectiveRelayId = parsed.relayId
-            } catch { /* retain the nonce sent upstream */ }
-            cookieStore.set(RELAY_SESSION_COOKIE, effectiveRelayId, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: 'strict',
-                path: '/',
-                maxAge: 15 * 60,
-            })
-        } else if ((params.action === 'finish' || params.action === 'cancel') && upstream.ok) {
-            cookieStore.set(RELAY_SESSION_COOKIE, randomUUID(), {
+            cookieStore.set(RELAY_SESSION_COOKIE, effectiveRelayId || startRelayId, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: 'strict',

@@ -26,8 +26,13 @@ that is already being verified owns the profile until the verifier completes;
 this prevents a timeout/cancel race from interrupting enrollment.
 The mounted profile is copied into an ephemeral session directory; cancellation
 or failure removes that copy, so unverified cookies are not written back to the
-persistent volume. Fleet operational pages and APIs are not relayed; entering
-an operational page ends the ceremony and invokes enrollment/verification.
+persistent volume. The Chromium browser-level Fetch controller checks every
+request before network I/O, including redirect hops, background requests,
+out-of-process frames and worker targets. Popup/worker creation is disabled and
+the relay's frame policy is fail-closed. Fleet operational pages and APIs are
+not relayed; entering an operational page ends the ceremony and invokes
+enrollment/verification. The relay nonce is kept in an HttpOnly CRM cookie and
+is never returned in browser-visible JSON.
 
 ## Runtime contract
 

@@ -183,72 +183,57 @@ export class BrowserAuthSessionManager {
             let activeSession: SessionRecord | null = null;
             let page: Page;
             try {
-                // Context routing is the first-target guard (including popup,
-                // iframe, and worker creation). The CDP guard below adds the
-                // redirect-hop guarantee that Playwright route continuation
-                // does not provide.
-                await context.route('**/*', async route => {
-                    try {
-                        const target = new URL(route.request().url());
-                        if (!isAllowedLoginRequest(target.href)) {
-                            if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
-                                void this.finish(accountId, operatorId, activeSession.relayId).catch(() => undefined);
-                            }
-                            return route.abort('blockedbyclient');
-                        }
-                        return route.continue();
-                    } catch {
-                        return route.abort('blockedbyclient');
-                    }
-                });
                 await context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
                 await context.addInitScript(`(() => {
-                    window.open = () => null;
+                    Object.defineProperty(window, 'open', { value: () => null, configurable: false, writable: false });
                     const denyWorker = () => { throw new DOMException('Workers are disabled during Yandex authorization.', 'SecurityError'); };
                     Object.defineProperty(window, 'Worker', { value: denyWorker, configurable: false, writable: false });
                     Object.defineProperty(window, 'SharedWorker', { value: denyWorker, configurable: false, writable: false });
+                    const policy = document.createElement('meta');
+                    policy.httpEquiv = 'Content-Security-Policy';
+                    policy.content = "frame-src https://fleet.yandex.ru https://passport.yandex.ru https://yastatic.net https://avatars.mds.yandex.net; worker-src 'none'; child-src https://fleet.yandex.ru https://passport.yandex.ru https://yastatic.net https://avatars.mds.yandex.net";
+                    (document.head || document.documentElement).appendChild(policy);
                     document.addEventListener('click', event => {
                         const target = event.target instanceof Element ? event.target.closest('a[target],form[target]') : null;
                         if (target && target.getAttribute('target') && target.getAttribute('target') !== '_self') event.preventDefault();
                     }, true);
                 })()`);
-                const attachNetworkGuard = async (guardedPage: Page): Promise<void> => {
-                    // Chromium's request interception sees every request hop,
-                    // including redirects and background requests that bypass a
-                    // Playwright route handler. Each request is paused before
-                    // network I/O, so an operational Fleet document/API can
-                    // never become a reachable relay target.
-                    const cdp = await context.newCDPSession(guardedPage);
-                    await cdp.send('Fetch.enable', {
-                        patterns: [{ urlPattern: '*', requestStage: 'Request' }],
-                    });
-                    cdp.on('Fetch.requestPaused', (event: {
-                        requestId: string;
-                        request: { url: string };
-                    }) => {
-                        void (async () => {
-                            try {
-                                const target = new URL(event.request.url);
-                                if (!isAllowedLoginRequest(target.href)) {
-                                    if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
-                                        void this.finish(accountId, operatorId, activeSession.relayId).catch(() => undefined);
-                                    }
-                                    await cdp.send('Fetch.failRequest', {
-                                        requestId: event.requestId,
-                                        errorReason: 'BlockedByClient',
-                                    });
-                                    return;
+                // A browser-level Fetch controller covers the primary page,
+                // redirects, OOPIFs and workers before their first network
+                // request. Playwright route interception is intentionally not
+                // layered here: its redirect continuation skips user handlers.
+                const browser = context.browser();
+                if (!browser) throw new Error('Chromium browser controller is unavailable.');
+                const cdp = await browser.newBrowserCDPSession();
+                await cdp.send('Fetch.enable', {
+                    patterns: [{ urlPattern: '*', requestStage: 'Request' }],
+                });
+                cdp.on('Fetch.requestPaused', (event: {
+                    requestId: string;
+                    request: { url: string };
+                }) => {
+                    void (async () => {
+                        try {
+                            const target = new URL(event.request.url);
+                            if (!isAllowedLoginRequest(target.href)) {
+                                if (isBlockedOperationalUrl(target.href) && activeSession?.state === 'RUNNING') {
+                                    void this.finish(accountId, operatorId, activeSession.relayId).catch(() => undefined);
                                 }
-                                await cdp.send('Fetch.continueRequest', { requestId: event.requestId });
-                            } catch {
                                 await cdp.send('Fetch.failRequest', {
                                     requestId: event.requestId,
                                     errorReason: 'BlockedByClient',
-                                }).catch(() => undefined);
+                                });
+                                return;
                             }
-                        })();
-                    });
-                };
+                            await cdp.send('Fetch.continueRequest', { requestId: event.requestId });
+                        } catch {
+                            await cdp.send('Fetch.failRequest', {
+                                requestId: event.requestId,
+                                errorReason: 'BlockedByClient',
+                            }).catch(() => undefined);
+                        }
+                    })();
+                });
                 context.on('page', page => {
                 if (context.pages().length > 1) {
                     // Popup creation is denied by the init script; this is a
@@ -258,11 +243,9 @@ export class BrowserAuthSessionManager {
                     return;
                 }
                 page.on('download', download => { void download.cancel().catch(() => undefined); });
-                void attachNetworkGuard(page).catch(() => page.close().catch(() => undefined));
                 });
                 page = context.pages()[0] ?? await context.newPage();
                 page.on('download', download => { void download.cancel().catch(() => undefined); });
-                await attachNetworkGuard(page);
             } catch (error) {
                 await context.close().catch(() => undefined);
                 await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
