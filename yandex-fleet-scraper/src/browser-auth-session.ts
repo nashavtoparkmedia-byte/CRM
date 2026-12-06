@@ -189,15 +189,28 @@ export class BrowserAuthSessionManager {
                     const denyWorker = () => { throw new DOMException('Workers are disabled during Yandex authorization.', 'SecurityError'); };
                     Object.defineProperty(window, 'Worker', { value: denyWorker, configurable: false, writable: false });
                     Object.defineProperty(window, 'SharedWorker', { value: denyWorker, configurable: false, writable: false });
-                    const policy = document.createElement('meta');
-                    policy.httpEquiv = 'Content-Security-Policy';
-                    policy.content = "frame-src https://fleet.yandex.ru https://passport.yandex.ru https://yastatic.net https://avatars.mds.yandex.net; worker-src 'none'; child-src https://fleet.yandex.ru https://passport.yandex.ru https://yastatic.net https://avatars.mds.yandex.net";
-                    (document.head || document.documentElement).appendChild(policy);
+                    // A meta CSP is defense in depth only when installed in the
+                    // actual document head; never append it outside <head>,
+                    // where Chromium ignores it. The browser-level Fetch and
+                    // frame guards remain authoritative for parser-start races.
+                    if (document.head) {
+                        const policy = document.createElement('meta');
+                        policy.httpEquiv = 'Content-Security-Policy';
+                        policy.content = "connect-src https://fleet.yandex.ru https://passport.yandex.ru https://yastatic.net https://avatars.mds.yandex.net; frame-src https://fleet.yandex.ru https://passport.yandex.ru https://yastatic.net https://avatars.mds.yandex.net; worker-src 'none'; child-src https://fleet.yandex.ru https://passport.yandex.ru https://yastatic.net https://avatars.mds.yandex.net";
+                        document.head.appendChild(policy);
+                    }
                     document.addEventListener('click', event => {
                         const target = event.target instanceof Element ? event.target.closest('a[target],form[target]') : null;
                         if (target && target.getAttribute('target') && target.getAttribute('target') !== '_self') event.preventDefault();
                     }, true);
                 })()`);
+                // Chromium WebSocket handshakes bypass the URL-loader Fetch
+                // interception path. Do not permit a socket during the login
+                // ceremony; Yandex login is handled by ordinary HTTPS traffic,
+                // and this keeps the relay fail-closed for every socket origin.
+                await context.routeWebSocket(() => true, ws => {
+                    void ws.close({ code: 1008, reason: 'WebSocket is disabled during authorization.' }).catch(() => undefined);
+                });
                 // A browser-level Fetch controller covers the primary page,
                 // redirects, OOPIFs and workers before their first network
                 // request. Playwright route interception is intentionally not
