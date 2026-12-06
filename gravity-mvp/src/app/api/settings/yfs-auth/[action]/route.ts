@@ -73,6 +73,7 @@ async function proxy(request: Request, params: { action: string }) {
             maxAge: 15 * 60,
         })
     }
+    const startRelayId = params.action === 'start' && request.method === 'POST' ? randomUUID() : relayId
 
     const method = request.method === 'GET' ? 'GET' : 'POST'
     let relaySecret = ''
@@ -97,7 +98,7 @@ async function proxy(request: Request, params: { action: string }) {
                 ...(body ? { 'content-type': 'application/json' } : {}),
                 'x-yfs-browser-auth-relay': relaySecret,
                 'x-yfs-browser-auth-operator': principal.sid,
-                'x-yfs-browser-auth-session': relayId,
+                'x-yfs-browser-auth-session': startRelayId,
             },
             body: body || undefined,
             cache: 'no-store',
@@ -109,14 +110,15 @@ async function proxy(request: Request, params: { action: string }) {
             status: upstream.status,
             headers: { 'content-type': contentType, 'cache-control': 'no-store' },
         })
-        let rotateRelay = params.action === 'finish' || params.action === 'cancel'
-        if (params.action === 'status' && upstream.ok) {
-            try {
-                const state = JSON.parse(new TextDecoder().decode(payload)).state
-                rotateRelay = state !== 'RUNNING' && state !== 'VERIFYING'
-            } catch { rotateRelay = false }
-        }
-        if (rotateRelay && upstream.ok) {
+        if (params.action === 'start' && request.method === 'POST' && upstream.ok) {
+            cookieStore.set(RELAY_SESSION_COOKIE, startRelayId, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'strict',
+                path: '/',
+                maxAge: 15 * 60,
+            })
+        } else if ((params.action === 'finish' || params.action === 'cancel') && upstream.ok) {
             cookieStore.set(RELAY_SESSION_COOKIE, randomUUID(), {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',

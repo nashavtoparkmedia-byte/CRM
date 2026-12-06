@@ -112,6 +112,7 @@ export function validateBrowserAuthInput(input: unknown): BrowserAuthInput {
 export class BrowserAuthSessionManager {
     private readonly sessions = new Map<string, SessionRecord>();
     private readonly starting = new Set<string>();
+    private readonly retiredRelayIds = new Set<string>();
 
     constructor(private readonly prisma: PrismaClient) {}
 
@@ -119,6 +120,7 @@ export class BrowserAuthSessionManager {
         const existing = this.sessions.get(accountId);
         if (existing && (existing.operatorId !== operatorId || existing.relayId !== relayId)) throw new Error('A Yandex login session is already owned by another operator.');
         if (existing) return { started: false, status: existing.state };
+        if (this.retiredRelayIds.has(relayId)) throw new Error('The browser authorization session has expired; refresh and start again.');
         if (this.starting.has(accountId)) throw new Error('A Yandex login session is already starting.');
         this.starting.add(accountId);
 
@@ -240,9 +242,22 @@ export class BrowserAuthSessionManager {
         await rm(session.profileDir, { recursive: true, force: true }).catch(() => undefined);
     }
 
+    private retireRelay(relayId: string): void {
+        this.retiredRelayIds.add(relayId);
+        while (this.retiredRelayIds.size > 1024) {
+            const oldest = this.retiredRelayIds.values().next().value;
+            if (typeof oldest !== 'string') break;
+            this.retiredRelayIds.delete(oldest);
+        }
+    }
+
+    private framesAreSafe(page: Page): boolean {
+        return page.frames().every(frame => isAllowedLoginRequest(frame.url()));
+    }
+
     async screenshot(accountId: string, operatorId: string, relayId: string): Promise<Buffer | null> {
         const session = this.owned(accountId, operatorId, relayId);
-        if (!session || session.state !== 'RUNNING') return null;
+        if (!session || session.state !== 'RUNNING' || !this.framesAreSafe(session.page)) return null;
         if (!isLoginCeremonyUrl(session.page.url())) return null;
         return session.page.screenshot({ type: 'jpeg', quality: 72 });
     }
@@ -251,6 +266,7 @@ export class BrowserAuthSessionManager {
         const session = this.owned(accountId, operatorId, relayId);
         if (!session || session.state !== 'RUNNING') throw new Error('No active Yandex login session.');
         if (!isLoginCeremonyUrl(session.page.url())) throw new Error('Yandex login ceremony has ended.');
+        if (!this.framesAreSafe(session.page)) throw new Error('Yandex login page contains an unauthorized frame.');
         if (input.kind === 'click') {
             if (!Number.isFinite(input.x) || !Number.isFinite(input.y) || input.x < 0 || input.y < 0) {
                 throw new Error('Invalid browser coordinates.');
@@ -287,6 +303,7 @@ export class BrowserAuthSessionManager {
                 session.state = 'FAILED';
                 throw error;
             } finally {
+                this.retireRelay(session.relayId);
                 this.sessions.delete(accountId);
                 await this.cleanupProfile(session);
             }
@@ -302,13 +319,14 @@ export class BrowserAuthSessionManager {
         // timeout/cancel request.
         if (session.finishPromise) {
             await session.finishPromise.catch(() => undefined);
-            return 'ACTIVE';
+            return session.state === 'ACTIVE' ? 'ACTIVE' : 'CANCELLED';
         }
         session.state = 'CANCELLED';
         session.error = reason;
         this.clearTimeout(session);
         await session.context.close().catch(() => undefined);
         await this.cleanupProfile(session);
+        this.retireRelay(session.relayId);
         if (this.sessions.get(accountId) === session) this.sessions.delete(accountId);
         return 'CANCELLED';
     }

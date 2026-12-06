@@ -42,6 +42,15 @@ export default function YandexBrowserAuthClient() {
     useEffect(() => { void refresh(); }, []);
 
     useEffect(() => {
+        if (status?.state !== "RUNNING" && status?.state !== "VERIFYING") {
+            setImage(null);
+            return;
+        }
+        const statusTimer = window.setInterval(() => void refresh(), 1000);
+        return () => { window.clearInterval(statusTimer); };
+    }, [status?.state]);
+
+    useEffect(() => {
         if (status?.state !== "RUNNING") {
             setImage(null);
             return;
@@ -52,6 +61,8 @@ export default function YandexBrowserAuthClient() {
             if (!cancelled && response.ok) {
                 const payload = await response.json();
                 setImage(`data:${payload.mimeType};base64,${payload.image}`);
+            } else if (!cancelled) {
+                void refresh();
             }
         };
         void poll();

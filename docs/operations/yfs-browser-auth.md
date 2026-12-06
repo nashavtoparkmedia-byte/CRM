@@ -42,9 +42,10 @@ without being copied into CRM or logs.
 
 Before starting the stack, the deployment environment supplies
 `YFS_BROWSER_AUTH_RELAY_SECRET` to the Compose secret source (not to any container
-environment). Compose mounts the in-memory secret only into `crm-gravity-mvp`
+environment). Compose materializes the secret only into `crm-gravity-mvp`
 and `crm-yfs-api`; the bearer is never placed in the shared `.env.production`
-file and is readable regardless of either image's internal UID/GID.
+file and is readable regardless of either image's internal UID/GID. Rotating it
+requires recreating only these two consumers.
 
 `verify:session` remains the only path that can set `Account.ACTIVE` and
 `storageStateVerifiedAt`. It requires positive provider evidence for each
