@@ -5319,6 +5319,48 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-crm-relay-9ddaf25f-20261206",
+      "reviewed_at": "2026-12-06T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The browser-only Yandex authorization relay adds one Gravity integration-admin route and three Fleet browser-session surfaces while retaining existing domain ownership and the existing YFS enrollment and verification contracts. The new route is a TEST-independent application runtime surface under the established gravity runtime remainder cohort and receives no explicit ownership assignment; the Fleet surfaces remain within the existing Fleet Operations context. No new service, credential source, migration authority, or provider mutation capability is introduced.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the accepted YFS Auth Contract denominator from exact GitHub MAIN without rewriting prior ownership decisions or generated counters."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2910,
+        "tracked_inventory_sha256": "936b4d164aad1262fbb3b4bc64bb0a9efb117ec9ed23d608f34e3d0fd13bf514",
+        "coverage_sha256": "3cbbe86d47c587bdfff1c0939076f1d8bbac07c1dbb241b91a11b292a8187c52"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "48ecca2831db924480a001203c57c763913255d5bb1dea7daee13dfc1a160d9f",
+        "coverage_sha256": "f6a35342c55f4315cd08ef7061ed795cc6c1af48c1d3bb89e6911da5de4241bf"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [
+        {
+          "path": "gravity-mvp/src/app/api/settings/yfs-auth/[action]/route.ts",
+          "review_decision": "APPROVED_NO_EXPLICIT_OWNERSHIP_ASSIGNMENT",
+          "review_rationale": "This route is an integration-admin proxy inside the existing Gravity runtime remainder cohort. It performs no direct Yandex credential or storage-state write, delegates all browser-session lifecycle and verification to the Fleet Operations service, and does not create a new bounded context or public service. Existing runtime remainder precedent intentionally leaves this exact route without a separate ownership assignment while the context and route authorization remain governed by the current manifests and Staff Session contract."
+        }
+      ],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
