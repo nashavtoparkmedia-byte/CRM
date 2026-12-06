@@ -5,15 +5,17 @@ import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import client from 'prom-client';
 import { createCheckHistoryQueueV1, createFleetRedisV1 } from './infrastructure/bullmq.js';
+import { BrowserAuthSessionManager, validateBrowserAuthInput } from './browser-auth-session.js';
 
 const prisma = new PrismaClient();
 const fastify = Fastify({ logger: true });
+const browserAuthSessions = new BrowserAuthSessionManager(prisma);
 
 // Admin API DTO: provider session material is never serialized to callers.
 const accountAdminMetadataSelect = {
     id: true, name: true, state: true, healthScore: true, failureStreak: true,
     lastKnownChecksLeft: true, lastSuccessAt: true, lastFailureAt: true,
-    storageStateUpdatedAt: true, storageStateVerifiedAt: true,
+    storageStateUpdatedAt: true, storageStateVerifiedAt: true, verifiedParkIds: true,
 } as const;
 
 const checksQueue = createCheckHistoryQueueV1();
@@ -267,6 +269,94 @@ fastify.put('/admin/accounts/:id/state', async (request, reply) => {
 
     await updateMetrics();
     return updated;
+});
+
+// Browser-only Yandex login relay. These routes are reachable only on the
+// internal Compose network; CRM exposes them through its Staff-protected API
+// route. The relay never accepts credentials as form fields and never persists
+// screenshots or input events.
+function parseVerifiedParkIds(raw: string | null): string[] {
+    if (!raw) return [];
+    try {
+        const ids = JSON.parse(raw);
+        return Array.isArray(ids) && ids.every(id => typeof id === 'string') ? ids : [];
+    } catch {
+        return [];
+    }
+}
+
+function browserAuthAccountId(): string {
+    const accountId = process.env.YFS_ACCOUNT_ID?.trim();
+    if (!accountId) throw new Error('YFS_ACCOUNT_ID is not configured.');
+    return accountId;
+}
+
+fastify.get('/admin/browser-auth/status', async (_request, reply) => {
+    try {
+        const accountId = browserAuthAccountId();
+        const account = await prisma.account.findUnique({
+            where: { id: accountId },
+            select: { id: true, name: true, state: true, storageStateUpdatedAt: true, storageStateVerifiedAt: true, verifiedParkIds: true },
+        });
+        if (!account) return reply.code(404).send({ error: 'YFS account was not found.' });
+        const transient = browserAuthSessions.get(accountId);
+        return {
+            accountId: account.id,
+            name: account.name,
+            state: transient?.state || account.state,
+            startedAt: transient?.startedAt || null,
+            error: transient?.error || null,
+            storageStateUpdatedAt: account.storageStateUpdatedAt,
+            storageStateVerifiedAt: account.storageStateVerifiedAt,
+            verifiedParkIds: parseVerifiedParkIds(account.verifiedParkIds),
+            expectedParkIds: (process.env.YFS_EXPECTED_PARK_IDS || process.env.YANDEX_PARK_ID || '')
+                .split(',').map(value => value.trim()).filter(Boolean),
+        };
+    } catch (error: unknown) {
+        return reply.code(503).send({ error: error instanceof Error ? error.message : 'YFS status unavailable.' });
+    }
+});
+
+fastify.post('/admin/browser-auth/start', async (_request, reply) => {
+    try {
+        const result = await browserAuthSessions.start(browserAuthAccountId());
+        return reply.code(result.started ? 201 : 200).send(result);
+    } catch (error: unknown) {
+        return reply.code(409).send({ error: error instanceof Error ? error.message : 'Unable to start Yandex login.' });
+    }
+});
+
+fastify.get('/admin/browser-auth/screenshot', async (_request, reply) => {
+    try {
+        const image = await browserAuthSessions.screenshot(browserAuthAccountId());
+        if (!image) return reply.code(404).send({ error: 'No active Yandex login session.' });
+        return reply.send({ mimeType: 'image/jpeg', image: image.toString('base64') });
+    } catch (error: unknown) {
+        return reply.code(503).send({ error: error instanceof Error ? error.message : 'Browser screenshot unavailable.' });
+    }
+});
+
+fastify.post('/admin/browser-auth/input', async (request, reply) => {
+    try {
+        await browserAuthSessions.input(browserAuthAccountId(), validateBrowserAuthInput(request.body));
+        return reply.send({ ok: true });
+    } catch (error: unknown) {
+        return reply.code(409).send({ error: error instanceof Error ? error.message : 'Browser input rejected.' });
+    }
+});
+
+fastify.post('/admin/browser-auth/finish', async (_request, reply) => {
+    try {
+        await browserAuthSessions.finish(browserAuthAccountId());
+        return reply.send({ ok: true, state: 'ACTIVE' });
+    } catch {
+        return reply.code(409).send({ ok: false, state: 'NEED_REAUTH', error: 'Yandex session verification failed.' });
+    }
+});
+
+fastify.post('/admin/browser-auth/cancel', async (_request, reply) => {
+    await browserAuthSessions.cancel(browserAuthAccountId());
+    return reply.send({ ok: true, state: 'CANCELLED' });
 });
 
 // Admin / Queue Stats

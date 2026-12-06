@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import { chromium } from 'playwright-extra';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
@@ -18,11 +19,7 @@ chromium.use(stealthPlugin());
  */
 const prisma = new PrismaClient();
 
-async function main(): Promise<void> {
-    const accountId = process.env.YFS_ACCOUNT_ID?.trim();
-    if (!accountId) throw new Error('YFS_ACCOUNT_ID is required.');
-
-    const profileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile');
+export async function enrollFleetSession(accountId: string, profileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile')): Promise<void> {
     const account = await prisma.account.findUnique({ where: { id: accountId }, select: { id: true } });
     if (!account) throw new Error('YFS account was not found.');
 
@@ -55,9 +52,17 @@ async function main(): Promise<void> {
     }
 }
 
-main()
-    .catch((error: unknown) => {
-        console.error(error instanceof Error ? error.message : 'Fleet session enrollment failed.');
-        process.exitCode = 1;
-    })
-    .finally(() => prisma.$disconnect());
+async function main(): Promise<void> {
+    const accountId = process.env.YFS_ACCOUNT_ID?.trim();
+    if (!accountId) throw new Error('YFS_ACCOUNT_ID is required.');
+    await enrollFleetSession(accountId);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    main()
+        .catch((error: unknown) => {
+            console.error(error instanceof Error ? error.message : 'Fleet session enrollment failed.');
+            process.exitCode = 1;
+        })
+        .finally(() => prisma.$disconnect());
+}

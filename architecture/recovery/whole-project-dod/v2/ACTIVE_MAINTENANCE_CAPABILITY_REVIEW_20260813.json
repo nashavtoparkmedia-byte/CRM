@@ -50,7 +50,7 @@
       "p0_source_rebind_review": "Primary executor reviewed Compose diff: the migration command and target are unchanged; P0 changes shift the source hash, coordinate, and analyzer site signature.",
       "status": "APPROVED",
       "approved": true,
-      "source": { "path": "deploy/docker-compose.production.yml", "source_sha256": "29c8ed3d1bfa6c55da26142ca9e559dfd26207ce9dd2e14394b713daf28e2c86", "entrypoint": "yandex-fleet-scraper production container command", "site_signatures": ["3aed049c6f4aece0568995212fe8e5eedc26086987374d715e7cf32583c067ac"] },
+      "source": { "path": "deploy/docker-compose.production.yml", "source_sha256": "3bf3ccaf99826f5e369c15d90fada4bb37060ad0c8947d82622ea8530aa48b0c", "entrypoint": "yandex-fleet-scraper production container command", "site_signatures": ["3459d29ba45959771eb10ae3c5cdd88326b949e5bb3d62bd0530c0311c30f472"] },
       "lifecycle": "MIGRATION",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_DEPLOYMENT_ENTRYPOINT",
       "lifecycle_evidence": "Production compose applies the checked scraper schema before starting the API.",
@@ -193,9 +193,9 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/enroll-session.ts",
-        "source_sha256": "b19258d7cabe6463ee56c1ff9cd30fc2ef6eb096ce2666b445ec846ac3ea043c",
+        "source_sha256": "6ea81c6a9fe80b0bca82d44e6dfe064929299b5828e86f89aafa77191b87caac",
         "entrypoint": "direct tsx invocation of the exact session-enrollment script",
-        "site_signatures": ["d781b4a47d20da3fdc45d1274218bc8380eccf6339e7cccb60d91eee52b7738d"]
+        "site_signatures": ["b936b8078c03554ae8114f408ba1c420ceae86e7bcce1095752dff106bb3b742"]
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
@@ -212,9 +212,9 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "6f43390e99a816026d4031ffc550949ec0b0e4e1c000148fa0808df4bf4f9bf8",
+        "source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
-        "site_signatures": ["2231910ad603abeeef2f812832d31a9ccb049e551ccd02c17226ac3558f81a24"]
+        "site_signatures": ["30302a7f9a22b453145ce028142fd538c95f1e8b3a6c8ba9a36384040342d37d"]
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",
@@ -231,9 +231,9 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "6f43390e99a816026d4031ffc550949ec0b0e4e1c000148fa0808df4bf4f9bf8",
+        "source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
-        "site_signatures": ["68bf92d7a018cf5b93697e272196457454173914f7352f783313bf5238b982b2"]
+        "site_signatures": ["5a2bf88784e204e1b78e7d22a07824238907881b55c15f6da4bb960d96ac15bc"]
       },
       "lifecycle": "RECOVERY",
       "lifecycle_evidence_status": "REVIEWED_ACTIVE_OPERATOR_ENTRYPOINT",

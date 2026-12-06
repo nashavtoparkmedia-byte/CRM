@@ -521,6 +521,9 @@ services:
     command: ["sh", "-c", "mkdir -p /app/data && npx prisma db push --skip-generate --accept-data-loss=false && npm run start:api"]
     volumes:
       - yfs_db:/app/data
+      # The on-demand CRM browser relay uses the same persistent Playwright
+      # profile as the worker; no second profile or credential store exists.
+      - yfs_chrome_profile:/app/.bot_profile
     networks:
       - crm_internal
     depends_on:
