@@ -83,6 +83,13 @@ export function isAllowedLoginRequest(rawUrl: string): boolean {
         if (url.protocol === 'https:' && url.hostname === 'passport.yandex.ru') return true;
         if (url.protocol === 'https:' && ['yastatic.net', 'avatars.mds.yandex.net'].includes(url.hostname)) return true;
         if (url.hostname !== 'fleet.yandex.ru' || url.protocol !== 'https:') return false;
+        // Fleet renders the unauthenticated login shell only after these
+        // read-only identity/park bootstrap calls complete. Blocking them
+        // makes the provider shell report "Что-то пошло не так" before the
+        // user can follow the official Yandex ID login flow. Keep the
+        // allowance exact; do not open the operational Fleet API surface.
+        if (url.pathname === '/api/fleet/ui/v1/parks/users/profile'
+            || url.pathname === '/api/fleet/ui/v1/user/parks') return true;
         return isLoginCeremonyUrl(rawUrl)
             || /^\/(?:_next|static|assets|favicon(?:\.ico)?|api\/(?:auth|login|oauth))(?:\/|$)/u.test(url.pathname);
     } catch { return false; }
