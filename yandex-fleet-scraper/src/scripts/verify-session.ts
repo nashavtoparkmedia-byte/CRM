@@ -26,14 +26,18 @@ chromium.use(stealthPlugin());
 const prisma = new PrismaClient();
 
 export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS)): Promise<void> {
+    if (parkIds.length !== 6) {
+        throw new Error('YFS_EXPECTED_PARK_IDS must contain exactly six unique park identifiers.');
+    }
 
     const account = await prisma.account.findUnique({
         where: { id: accountId },
-        select: { id: true, storageStateEncrypted: true },
+        select: { id: true, storageStateEncrypted: true, storageStateUpdatedAt: true },
     });
-    if (!account?.storageStateEncrypted) {
+    if (!account?.storageStateEncrypted || !account.storageStateUpdatedAt) {
         throw new Error('No enrolled Fleet session found; run npm run enroll:session first.');
     }
+    const enrollmentRevision = account.storageStateUpdatedAt;
 
     const storageState = decryptFleetStorageState(account.storageStateEncrypted);
     const browser = await chromium.launch({
@@ -79,8 +83,8 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
             if (!result.ok) throw new Error(`Fleet provider verification failed for configured park (${result.reason})`);
         }
 
-        await prisma.account.update({
-            where: { id: account.id },
+        const activated = await prisma.account.updateMany({
+            where: { id: account.id, storageStateUpdatedAt: enrollmentRevision },
             data: {
                 storageStateVerifiedAt: new Date(),
                 verifiedParkIds: serializeVerifiedParkIds(parkIds),
@@ -89,10 +93,11 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
                 healthScore: 100,
             },
         });
+        if (activated.count !== 1) throw new Error('Fleet session changed during verification; retry authorization.');
         console.log(`Fleet provider session verified for ${parkIds.length} configured park(s); account activated.`);
     } catch (error) {
-        await prisma.account.update({
-            where: { id: account.id },
+        await prisma.account.updateMany({
+            where: { id: account.id, storageStateUpdatedAt: enrollmentRevision },
             data: { state: 'NEED_REAUTH', storageStateVerifiedAt: null, verifiedParkIds: null },
         }).catch(() => undefined);
         throw error;

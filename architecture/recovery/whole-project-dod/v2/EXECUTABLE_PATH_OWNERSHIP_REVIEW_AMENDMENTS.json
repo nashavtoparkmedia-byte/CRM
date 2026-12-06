@@ -5389,14 +5389,14 @@
         {
           "path": "deploy/docker-compose.production.yml",
           "previous_source_sha256": "3bf3ccaf99826f5e369c15d90fada4bb37060ad0c8947d82622ea8530aa48b0c",
-          "current_source_sha256": "8ea94911c13a91eb8be075829ce741dbc3cf12cce75650ef900a9a16fd8c291a",
+          "current_source_sha256": "e49fabc6be17b2c3d2f9674d4843212a14a93a4a9bb86127e48f7f8d56237d1f",
           "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
           "review_rationale": "Compose adds only required relay/account/scope environment bindings for the existing YFS API and Gravity relay; no service, volume, port, polling or credential value is introduced."
         },
         {
           "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
           "previous_source_sha256": "10442ea6b5512b00b85a2322df3cd442ea621f990c628649ad992ed590961c35",
-          "current_source_sha256": "b695b4d3c5df29075358fbbc285d43e5eeb8a90981276c1e0e7095bbdb46014d",
+          "current_source_sha256": "65d61d9f7020b6cc17a560208efe7e9477daa7e6accfa1b5b7dc6ccc46c98a03",
           "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
           "review_rationale": "The verifier no longer accepts the legacy single-park fallback and therefore cannot activate an account without the explicitly configured park scope; provider proof and the existing fail-closed transition remain unchanged."
         }

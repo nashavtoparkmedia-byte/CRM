@@ -38,7 +38,7 @@
     {
       "context": "fleet_operations",
       "path": "architecture/contexts/v1/manifests/fleet_operations.json",
-      "sha256": "2fa5ade8f54d963639824fe71dcd38b119f5566ebf24fef8ecbd20fb83ae3841"
+      "sha256": "b26cc632eb7d8fadb31177347183e8726fc315eba8914c90cb5773d4a5e20c5e"
     },
     {
       "context": "identity_access",

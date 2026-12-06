@@ -1,10 +1,39 @@
 import { NextResponse } from 'next/server'
+import { readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { cookies } from 'next/headers'
 import { getStaffSessionPrincipalV1, requireIntegrationAdminAccess } from '@/modules/identity-access/public/v1'
 
 export const dynamic = 'force-dynamic'
 
 const YFS_URL = (process.env.YANDEX_FLEET_SCRAPER_URL || 'http://yandex-fleet-scraper-api:3003').replace(/\/$/u, '')
 const MAX_BODY_BYTES = 2048
+const RELAY_SESSION_COOKIE = 'yfs_browser_auth_session'
+
+async function readBoundedBody(request: Request): Promise<string> {
+    if (!request.body) return ''
+    const reader = request.body.getReader()
+    const chunks: Uint8Array[] = []
+    let total = 0
+    try {
+        while (true) {
+            const next = await reader.read()
+            if (next.done) break
+            total += next.value.byteLength
+            if (total > MAX_BODY_BYTES) {
+                await reader.cancel()
+                throw new Error('body_too_large')
+            }
+            chunks.push(next.value)
+        }
+    } finally {
+        reader.releaseLock()
+    }
+    const merged = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength }
+    return new TextDecoder().decode(merged)
+}
 
 function upstreamPath(action: string): string | null {
     switch (action) {
@@ -32,17 +61,34 @@ async function proxy(request: Request, params: { action: string }) {
     if (!principal) return NextResponse.json({ error: 'Staff Session is required.' }, { status: 401 })
     const path = upstreamPath(params.action)
     if (!path) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const cookieStore = await cookies()
+    let relayId = cookieStore.get(RELAY_SESSION_COOKIE)?.value || ''
+    if (!/^[A-Za-z0-9_-]{16,128}$/u.test(relayId)) {
+        relayId = randomUUID()
+        cookieStore.set(RELAY_SESSION_COOKIE, relayId, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            path: '/',
+            maxAge: 15 * 60,
+        })
+    }
 
     const method = request.method === 'GET' ? 'GET' : 'POST'
-    const relaySecret = process.env.YFS_BROWSER_AUTH_RELAY_SECRET?.trim()
+    let relaySecret = ''
+    try { relaySecret = readFileSync('/run/secrets/yfs_browser_auth_relay', 'utf8').trim() } catch { relaySecret = '' }
     if (!relaySecret) return NextResponse.json({ error: 'YFS browser authorization is unavailable.' }, { status: 503 })
     const contentLength = Number(request.headers.get('content-length') || 0)
     if (method === 'POST' && contentLength > MAX_BODY_BYTES) {
         return NextResponse.json({ error: 'Request is too large.' }, { status: 413 })
     }
-    const body = method === 'POST' ? await request.text() : undefined
-    if (body && new TextEncoder().encode(body).byteLength > MAX_BODY_BYTES) {
-        return NextResponse.json({ error: 'Request is too large.' }, { status: 413 })
+    let body: string | undefined
+    if (method === 'POST') {
+        try { body = await readBoundedBody(request) }
+        catch (error) {
+            if (error instanceof Error && error.message === 'body_too_large') return NextResponse.json({ error: 'Request is too large.' }, { status: 413 })
+            return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 })
+        }
     }
     try {
         const upstream = await fetch(`${YFS_URL}${path}`, {
@@ -50,7 +96,8 @@ async function proxy(request: Request, params: { action: string }) {
             headers: {
                 ...(body ? { 'content-type': 'application/json' } : {}),
                 'x-yfs-browser-auth-relay': relaySecret,
-                'x-yfs-browser-auth-operator': principal.userId,
+                'x-yfs-browser-auth-operator': principal.sid,
+                'x-yfs-browser-auth-session': relayId,
             },
             body: body || undefined,
             cache: 'no-store',

@@ -384,10 +384,12 @@ services:
       # value cannot redirect manager identification; the code default matches.
       TG_BOT_API_URL: ${TG_BOT_API_URL:-http://tg-bot:3001}
       BOT_CRM_SECRET: ${BOT_CRM_SECRET:?BOT_CRM_SECRET must be set in .env.production}
-      YFS_BROWSER_AUTH_RELAY_SECRET: ${YFS_BROWSER_AUTH_RELAY_SECRET:?YFS_BROWSER_AUTH_RELAY_SECRET must be set in .env.production}
+      YFS_BROWSER_AUTH_RELAY_SECRET_FILE: /run/secrets/yfs_browser_auth_relay
       # YFS API is reachable only on the internal Compose network; never use
       # the application container's localhost fallback for Telegram actions.
       YANDEX_FLEET_SCRAPER_URL: ${YANDEX_FLEET_SCRAPER_URL:-http://yandex-fleet-scraper-api:3003}
+    secrets:
+      - yfs_browser_auth_relay
     volumes:
       # Записи звонков и медиа — write-through в S3, но локальный кэш нужен
       - gravity_recordings:/app/recordings
@@ -517,9 +519,11 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       CRM_WEBHOOK_URL: http://gravity-mvp:3002
       PORT: 3003
-      YFS_BROWSER_AUTH_RELAY_SECRET: ${YFS_BROWSER_AUTH_RELAY_SECRET:?YFS_BROWSER_AUTH_RELAY_SECRET must be set in .env.production}
+      YFS_BROWSER_AUTH_RELAY_SECRET_FILE: /run/secrets/yfs_browser_auth_relay
       YFS_ACCOUNT_ID: ${YFS_ACCOUNT_ID:?YFS_ACCOUNT_ID must be set in .env.production}
       YFS_EXPECTED_PARK_IDS: ${YFS_EXPECTED_PARK_IDS:?YFS_EXPECTED_PARK_IDS must be set in .env.production}
+    secrets:
+      - yfs_browser_auth_relay
     # yandex-fleet-scraper не имеет migrations/ — используем db push для создания
     # схемы из schema.prisma. Идемпотентно: применяется только если есть diff.
     command: ["sh", "-c", "mkdir -p /app/data && npx prisma db push --skip-generate --accept-data-loss=false && npm run start:api"]
@@ -669,3 +673,7 @@ networks:
   crm_internal:
     name: crm_internal
     driver: bridge
+
+secrets:
+  yfs_browser_auth_relay:
+    file: ${YFS_BROWSER_AUTH_RELAY_SECRET_FILE:?YFS_BROWSER_AUTH_RELAY_SECRET_FILE must point to a root-owned 0600 file}

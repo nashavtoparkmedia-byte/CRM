@@ -18,8 +18,9 @@ describe('browser-only Yandex auth relay input contract', () => {
         const valid = {
             'x-yfs-browser-auth-relay': 'relay-secret',
             'x-yfs-browser-auth-operator': 'staff-123',
+            'x-yfs-browser-auth-session': 'relay-session-1234',
         };
-        expect(validateBrowserAuthRelayHeaders(valid, 'relay-secret')).toBe('staff-123');
+        expect(validateBrowserAuthRelayHeaders(valid, 'relay-secret')).toEqual({ operatorId: 'staff-123', relayId: 'relay-session-1234' });
         expect(validateBrowserAuthRelayHeaders({}, 'relay-secret')).toBeNull();
         expect(validateBrowserAuthRelayHeaders({ ...valid, 'x-yfs-browser-auth-relay': 'wrong' }, 'relay-secret')).toBeNull();
         expect(validateBrowserAuthRelayHeaders({ ...valid, 'x-yfs-browser-auth-operator': 'staff id' }, 'relay-secret')).toBeNull();

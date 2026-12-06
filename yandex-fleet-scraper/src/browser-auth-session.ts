@@ -1,5 +1,7 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import { access, cp, mkdtemp, rm } from 'node:fs/promises';
 import { chromium } from 'playwright-extra';
 import type { BrowserContext, Page } from 'playwright';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
@@ -12,15 +14,17 @@ chromium.use(stealthPlugin());
 export function validateBrowserAuthRelayHeaders(
     headers: Record<string, string | string[] | undefined>,
     expected: string | undefined,
-): string | null {
+): { operatorId: string; relayId: string } | null {
     const provided = typeof headers['x-yfs-browser-auth-relay'] === 'string' ? headers['x-yfs-browser-auth-relay'] : '';
     const operator = typeof headers['x-yfs-browser-auth-operator'] === 'string' ? headers['x-yfs-browser-auth-operator'].trim() : '';
+    const relayId = typeof headers['x-yfs-browser-auth-session'] === 'string' ? headers['x-yfs-browser-auth-session'].trim() : '';
     const expectedBytes = expected ? Buffer.from(expected) : null;
     const providedBytes = Buffer.from(provided);
     if (!expectedBytes || expectedBytes.length === 0 || expectedBytes.length !== providedBytes.length
         || !crypto.timingSafeEqual(expectedBytes, providedBytes)
-        || !/^[A-Za-z0-9._:-]{1,128}$/u.test(operator)) return null;
-    return operator;
+        || !/^[A-Za-z0-9._:-]{1,128}$/u.test(operator)
+        || !/^[A-Za-z0-9_-]{16,128}$/u.test(relayId)) return null;
+    return { operatorId: operator, relayId };
 }
 
 export type BrowserAuthInput =
@@ -41,6 +45,7 @@ export type BrowserAuthStatus =
 type SessionRecord = {
     accountId: string;
     operatorId: string;
+    relayId: string;
     profileDir: string;
     context: BrowserContext;
     page: Page;
@@ -82,9 +87,9 @@ export class BrowserAuthSessionManager {
 
     constructor(private readonly prisma: PrismaClient) {}
 
-    async start(accountId: string, operatorId: string): Promise<{ started: boolean; status: BrowserAuthStatus }> {
+    async start(accountId: string, operatorId: string, relayId: string): Promise<{ started: boolean; status: BrowserAuthStatus }> {
         const existing = this.sessions.get(accountId);
-        if (existing && existing.operatorId !== operatorId) throw new Error('A Yandex login session is already owned by another operator.');
+        if (existing && (existing.operatorId !== operatorId || existing.relayId !== relayId)) throw new Error('A Yandex login session is already owned by another operator.');
         if (existing) return { started: false, status: existing.state };
         if (this.starting.has(accountId)) throw new Error('A Yandex login session is already starting.');
         this.starting.add(accountId);
@@ -93,7 +98,16 @@ export class BrowserAuthSessionManager {
             const account = await this.prisma.account.findUnique({ where: { id: accountId }, select: { id: true } });
             if (!account) throw new Error('YFS account was not found.');
 
-        const profileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile');
+            const sourceProfileDir = process.env.YFS_PROFILE_DIR?.trim() || path.join(process.cwd(), '.bot_profile');
+            // Never drive the mounted profile directly. A canceled or expired
+            // ceremony must not persist unverified cookies/localStorage.
+            const profileDir = await mkdtemp(path.join(os.tmpdir(), 'yfs-browser-auth-'));
+            try {
+                await access(sourceProfileDir);
+                await cp(sourceProfileDir, profileDir, { recursive: true, force: true });
+            } catch {
+                // A first login starts from the empty temporary profile.
+            }
             const context = await chromium.launchPersistentContext(profileDir, {
             headless: true,
             args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled'],
@@ -124,6 +138,7 @@ export class BrowserAuthSessionManager {
             const session: SessionRecord = {
             accountId,
             operatorId,
+                relayId,
             profileDir,
             context,
             page,
@@ -142,7 +157,7 @@ export class BrowserAuthSessionManager {
                     // view, stop relaying arbitrary UI and immediately hand the
                     // profile to the existing enrollment/verifier contract.
                     if (/^\/(?:map|drivers)(?:\/|$)/u.test(pathname) && session.state === 'RUNNING') {
-                        void this.finish(accountId, operatorId).catch(() => undefined);
+                        void this.finish(accountId, operatorId, relayId).catch(() => undefined);
                     }
                 } catch { /* malformed navigation is rejected by the route guard */ }
             });
@@ -152,7 +167,7 @@ export class BrowserAuthSessionManager {
                 // The provider page remains available for manual retry in the relay.
             }
             session.timeout = setTimeout(() => {
-                if (this.sessions.get(accountId) === session) void this.cancel(accountId, operatorId, 'login session expired');
+                if (this.sessions.get(accountId) === session) void this.cancel(accountId, operatorId, relayId, 'login session expired');
             }, LOGIN_TIMEOUT_MS);
             session.timeout.unref?.();
             return { started: true, status: session.state };
@@ -161,9 +176,9 @@ export class BrowserAuthSessionManager {
         }
     }
 
-    private owned(accountId: string, operatorId: string): SessionRecord | null {
+    private owned(accountId: string, operatorId: string, relayId: string): SessionRecord | null {
         const session = this.sessions.get(accountId);
-        return session && session.operatorId === operatorId ? session : null;
+        return session && session.operatorId === operatorId && session.relayId === relayId ? session : null;
     }
 
     private clearTimeout(session: SessionRecord): void {
@@ -171,14 +186,18 @@ export class BrowserAuthSessionManager {
         session.timeout = null;
     }
 
-    async screenshot(accountId: string, operatorId: string): Promise<Buffer | null> {
-        const session = this.owned(accountId, operatorId);
+    private async cleanupProfile(session: SessionRecord): Promise<void> {
+        await rm(session.profileDir, { recursive: true, force: true }).catch(() => undefined);
+    }
+
+    async screenshot(accountId: string, operatorId: string, relayId: string): Promise<Buffer | null> {
+        const session = this.owned(accountId, operatorId, relayId);
         if (!session || session.state !== 'RUNNING') return null;
         return session.page.screenshot({ type: 'jpeg', quality: 72 });
     }
 
-    async input(accountId: string, operatorId: string, input: BrowserAuthInput): Promise<void> {
-        const session = this.owned(accountId, operatorId);
+    async input(accountId: string, operatorId: string, relayId: string, input: BrowserAuthInput): Promise<void> {
+        const session = this.owned(accountId, operatorId, relayId);
         if (!session || session.state !== 'RUNNING') throw new Error('No active Yandex login session.');
         if (input.kind === 'click') {
             if (!Number.isFinite(input.x) || !Number.isFinite(input.y) || input.x < 0 || input.y < 0) {
@@ -196,8 +215,8 @@ export class BrowserAuthSessionManager {
         await session.page.keyboard.insertText(input.text);
     }
 
-    async finish(accountId: string, operatorId: string): Promise<void> {
-        const session = this.owned(accountId, operatorId);
+    async finish(accountId: string, operatorId: string, relayId: string): Promise<void> {
+        const session = this.owned(accountId, operatorId, relayId);
         if (!session) throw new Error('No active Yandex login session.');
         if (session.finishPromise) return session.finishPromise;
         session.finishPromise = (async () => {
@@ -214,13 +233,14 @@ export class BrowserAuthSessionManager {
                 throw error;
             } finally {
                 this.sessions.delete(accountId);
+                await this.cleanupProfile(session);
             }
         })();
         return session.finishPromise;
     }
 
-    async cancel(accountId: string, operatorId: string, reason = 'cancelled'): Promise<void> {
-        const session = this.owned(accountId, operatorId);
+    async cancel(accountId: string, operatorId: string, relayId: string, reason = 'cancelled'): Promise<void> {
+        const session = this.owned(accountId, operatorId, relayId);
         if (!session) return;
         // A verification already in progress owns the profile and account
         // transition. Do not remove its record or race its cleanup with a
@@ -232,12 +252,13 @@ export class BrowserAuthSessionManager {
         session.state = 'CANCELLED';
         session.error = reason;
         this.clearTimeout(session);
-        this.sessions.delete(accountId);
         await session.context.close().catch(() => undefined);
+        await this.cleanupProfile(session);
+        if (this.sessions.get(accountId) === session) this.sessions.delete(accountId);
     }
 
-    get(accountId: string, operatorId: string): { state: BrowserAuthStatus; startedAt: string; error: string | null } | null {
-        const session = this.owned(accountId, operatorId);
+    get(accountId: string, operatorId: string, relayId: string): { state: BrowserAuthStatus; startedAt: string; error: string | null } | null {
+        const session = this.owned(accountId, operatorId, relayId);
         return session ? { state: session.state, startedAt: session.startedAt, error: session.error } : null;
     }
 }

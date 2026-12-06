@@ -19,7 +19,7 @@ credentials, Playwright storage state, screenshots, or input events.
 The relay is single-account, single-session, in-memory and expires after 15
 minutes. Each session is bound to the initiating verified Staff Session; other
 operators cannot read its screenshot or send input. The CRM-to-YFS hop carries
-the dedicated `YFS_BROWSER_AUTH_RELAY_SECRET` and a bounded operator id, and
+the dedicated Compose secret at `/run/secrets/yfs_browser_auth_relay` and a bounded operator id, and
 the YFS API rejects direct peer calls without both headers. Canceling or
 expiring a session closes the browser context and clears its timer. A session
 that is already being verified owns the profile until the verifier completes;
@@ -35,6 +35,11 @@ Staff Session plus integration-admin capability. The YFS service reads
 `YFS_ACCOUNT_ID`, the non-empty `YFS_EXPECTED_PARK_IDS` scope and the existing
 `STORAGESTATE_ENC_KEY`; values must be provisioned by the production operator
 without being copied into CRM or logs.
+
+Before starting the stack, the operator supplies a root-owned mode-0600 file
+through `YFS_BROWSER_AUTH_RELAY_SECRET_FILE`; Compose mounts it only into
+`crm-gravity-mvp` and `crm-yfs-api`. The bearer itself is never placed in the
+shared `.env.production` file.
 
 `verify:session` remains the only path that can set `Account.ACTIVE` and
 `storageStateVerifiedAt`. It requires positive provider evidence for each
