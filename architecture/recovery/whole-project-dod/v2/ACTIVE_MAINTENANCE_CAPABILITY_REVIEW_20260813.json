@@ -212,7 +212,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "1404f9b604129c39635ca09c86910356ed93192010fa708e6f22115e678e6924",
+        "source_sha256": "ec553819aceb369a6ac52676707d8729eff95293c2eecaa3c703420976bcc79e",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
         "site_signatures": ["026b4ba8e2fe9867f19aac4e3b4d24aa09358e4cf0996ff9b92619c54612bd28"]
       },
@@ -231,7 +231,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "1404f9b604129c39635ca09c86910356ed93192010fa708e6f22115e678e6924",
+        "source_sha256": "ec553819aceb369a6ac52676707d8729eff95293c2eecaa3c703420976bcc79e",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
         "site_signatures": ["2a1dd70d339975d247e97659142bca24ff21ceb4f866b3f0062bc1cb113b6390"]
       },

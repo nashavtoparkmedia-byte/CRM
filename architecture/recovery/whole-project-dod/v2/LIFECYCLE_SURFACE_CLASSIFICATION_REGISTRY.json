@@ -30,7 +30,7 @@
       "rationale": "Fleet Operations read-only provider admission checks an allowlisted Fleet park-access JSON endpoint, affirmative capability evidence and the exact configured park scope before setting Account ACTIVE. Failures clear verification and scope; no provider mutation is performed. The same exact script is invoked by the authenticated CRM browser-auth relay; both callers are bounded by the same Account write contract.",
       "classification_artifact": "docs/CRM_ENGINEERING_MAP.md",
       "functional_owner": "fleet_operations",
-      "source_sha256": "1404f9b604129c39635ca09c86910356ed93192010fa708e6f22115e678e6924"
+      "source_sha256": "ec553819aceb369a6ac52676707d8729eff95293c2eecaa3c703420976bcc79e"
     },
     {
       "path": "deploy/nginx/entrypoint.d/20-install-auth-files.sh",

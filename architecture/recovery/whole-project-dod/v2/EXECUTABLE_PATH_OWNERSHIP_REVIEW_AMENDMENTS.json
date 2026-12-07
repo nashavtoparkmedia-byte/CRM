@@ -5615,6 +5615,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-cli-failure-path-rebind-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The verifier CLI rejection callback now binds the caught error before producing the existing bounded diagnostic, fixing the failure path without changing provider requests, account activation, ownership, lifecycle, or runtime capability semantics.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior provider verifier governance review without rewriting its historical review or ownership decisions."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "c593e51c939f6ca50e93a09bc5ebed10839385bef925c36024b410b874b703bc",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "c593e51c939f6ca50e93a09bc5ebed10839385bef925c36024b410b874b703bc",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+          "previous_source_sha256": "588ca661543d1fa0b1b5b8429b388617dba23909c79c260531609224a4aaf626",
+          "current_source_sha256": "ec553819aceb369a6ac52676707d8729eff95293c2eecaa3c703420976bcc79e",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The CLI failure callback binds the caught verifier error before bounded diagnostic rendering; no provider, account, ownership, or activation semantics changed."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }

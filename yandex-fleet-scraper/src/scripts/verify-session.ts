@@ -118,7 +118,7 @@ async function main(): Promise<void> {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     main()
-        .catch(() => {
+        .catch((error: unknown) => {
             // Keep provider response details and configured park identifiers out
             // of CLI logs; the authenticated CRM relay exposes only bounded
             // diagnostics through toPublicVerificationError().
