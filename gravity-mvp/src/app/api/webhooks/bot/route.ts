@@ -882,6 +882,7 @@ async function findCarById(
             console.warn('[findCarById] profile/car identifiers did not match; checking park cars')
         } else {
             console.warn('[findCarById] Yandex status', res.status)
+            return null
         }
 
         const fallback = await lookupParkCar(connection, carId, deadline)

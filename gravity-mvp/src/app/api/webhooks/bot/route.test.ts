@@ -2869,18 +2869,17 @@ describe('B4: every provider call is bounded and nothing changes after the bot g
             expect(elapsed).toBeLessThanOrEqual(4_100)
         })
 
-        test('a rate-limited narrow car lookup fails closed when the park catalogue is also unavailable', async () => {
+        test('a rate-limited narrow car lookup fails closed without scanning the park catalogue', async () => {
             mocks.providerFetch.mockResolvedValueOnce(reply({ car_id: 'car-9' }))
-            mocks.providerFetch.mockResolvedValueOnce(reply({ message: 'rate limited' }, 429))
             mocks.providerFetch.mockResolvedValueOnce(reply({ message: 'rate limited' }, 429))
 
             const { response, elapsed } = await timed(act('check_link'))
 
             await expect(response.json()).resolves.toMatchObject({ linked: true, carInfo: null })
             expect(elapsed).toBeLessThan(4_100)
-            expect(mocks.providerFetch).toHaveBeenCalledTimes(3)
+            expect(mocks.providerFetch).toHaveBeenCalledTimes(2)
             expect(String(mocks.providerFetch.mock.calls[1][0])).toContain('/v1/parks/driver-profiles/list')
-            expect(String(mocks.providerFetch.mock.calls[2][0])).toContain('/v1/parks/cars/list')
+            expect(mocks.providerFetch.mock.calls.some(([url]) => String(url).endsWith('/v1/parks/cars/list'))).toBe(false)
             expect(mocks.patchDriverTelegramLink).not.toHaveBeenCalled()
         })
     })
