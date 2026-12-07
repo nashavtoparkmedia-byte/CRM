@@ -10,8 +10,10 @@ import type { FleetEnrollmentRevision } from './enroll-session.js';
 import {
     evaluateFleetVerification,
     extractFleetParkProof,
+    isJsonProviderContentType,
     parseExpectedParkIds,
     serializeVerifiedParkIds,
+    toFleetVerificationDiagnostic,
     validateExpectedParkScope,
 } from '../lib/session-verifier.js';
 
@@ -64,8 +66,8 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
                 observedProviderPath = providerEndpointPath;
             }
         } catch { /* evaluator reports an invalid final URL */ }
-        const contentType = response.headers()['content-type']?.toLowerCase() ?? '';
-        if (!contentType.includes('application/json')) throw new Error('Fleet verification returned a non-JSON provider response.');
+        const contentType = response.headers()['content-type'];
+        if (!isJsonProviderContentType(contentType)) throw new Error('Fleet verification returned a non-JSON provider response.');
         const body = await response.text();
         let payload: unknown = null;
         try { payload = JSON.parse(body); } catch { /* evaluator reports malformed provider data */ }
@@ -120,7 +122,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             // Keep provider response details and configured park identifiers out
             // of CLI logs; the authenticated CRM relay exposes only bounded
             // diagnostics through toPublicVerificationError().
-            console.error('Fleet provider verification failed.');
+            console.error(toFleetVerificationDiagnostic(error));
             process.exitCode = 1;
         })
         .finally(() => prisma.$disconnect());

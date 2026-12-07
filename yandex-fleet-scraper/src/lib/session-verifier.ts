@@ -21,6 +21,33 @@ export type FleetVerificationResult =
     | { ok: true }
     | { ok: false; reason: string };
 
+/** Only the JSON media type is accepted; lookalikes such as application/jsonp
+ * must fail closed even when a provider appends a charset parameter. */
+export function isJsonProviderContentType(contentType: string | undefined): boolean {
+    const mediaType = (contentType ?? '').split(';', 1)[0]?.trim().toLowerCase();
+    return mediaType === 'application/json';
+}
+
+/** Keep CLI diagnostics bounded to verifier-owned, non-sensitive reasons. */
+export function toFleetVerificationDiagnostic(error: unknown): string {
+    const rawMessage = error instanceof Error ? error.message : '';
+    const message = rawMessage
+        .replace(/^Fleet provider verification failed for configured park \([^)]*\): /u, '')
+        .replace(/^Fleet provider verification failed: /u, '');
+    if (/^Fleet session redirected to Yandex login\.$/u.test(message)) return message;
+    if (/^Fleet session has no authenticated park access\.$/u.test(message)) return message;
+    if (/^Fleet page has no positive authenticated UI marker\.$/u.test(message)) return message;
+    if (/^Fleet provider did not return a valid park membership proof\.$/u.test(message)) return message;
+    if (/^Fleet verification returned a non-success HTTP status\.$/u.test(message)) return message;
+    if (/^Fleet verification returned a non-JSON provider response\.$/u.test(message)) return message;
+    if (/^Fleet verification returned an invalid URL\.$/u.test(message)) return message;
+    if (/^Fleet verification did not remain on fleet\.yandex\.ru\.$/u.test(message)) return message;
+    if (/^Fleet verification did not receive proof from the allowlisted park-access endpoint\.$/u.test(message)) return message;
+    if (/^Fleet park proof is not bound to the observed provider endpoint\.$/u.test(message)) return message;
+    if (/^Fleet page did not positively prove access to expected park /u.test(message)) return 'Fleet provider did not prove access to a configured park.';
+    return 'Yandex session verification failed.';
+}
+
 /**
  * Evaluate only the provider-visible, read-only signals required before an
  * Account may become ACTIVE. This function is deliberately side-effect free so
@@ -56,6 +83,10 @@ export function evaluateFleetVerification(
     // The current Fleet SPA renders only a short shell on this route. A
     // structured provider park proof is authoritative even when that shell
     // does not contain a stable human-readable "drivers" marker.
+    if (!observation.parkProof && observation.providerEndpointPath === FLEET_PARKS_ENDPOINT_PATH) {
+        return { ok: false, reason: 'Fleet provider did not return a valid park membership proof.' };
+    }
+
     if (!observation.authenticatedUiMarker && !observation.parkProof) {
         return { ok: false, reason: 'Fleet page has no positive authenticated UI marker.' };
     }

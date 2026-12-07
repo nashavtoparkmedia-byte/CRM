@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import fs from 'node:fs';
 import client from 'prom-client';
 import { createCheckHistoryQueueV1, createFleetRedisV1 } from './infrastructure/bullmq.js';
-import { BrowserAuthSessionManager, toPublicVerificationError, validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
+import { BrowserAuthSessionManager, shouldSuppressCompletedFailure, toPublicVerificationError, validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
 
 const prisma = new PrismaClient();
 const fastify = Fastify({ logger: true });
@@ -314,11 +314,12 @@ fastify.get('/admin/browser-auth/status', async (request, reply) => {
         // A later canonical verify:session can succeed after the relay session
         // has already been cleaned up. Do not let its cached failure shadow an
         // ACTIVE account with a newer provider verification timestamp.
-        const effectiveTransient = transient?.state === 'FAILED'
-            && account.state === 'ACTIVE'
-            && account.storageStateVerifiedAt
-            ? null
-            : transient;
+        const effectiveTransient = shouldSuppressCompletedFailure(
+            transient?.state,
+            transient?.startedAt,
+            account.state,
+            account.storageStateVerifiedAt,
+        ) ? null : transient;
         return {
             accountId: account.id,
             name: account.name,

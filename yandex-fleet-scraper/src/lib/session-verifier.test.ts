@@ -1,4 +1,4 @@
-import { evaluateFleetVerification, extractFleetParkProof, isParkInVerifiedScope, parseExpectedParkIds, parseVerifiedParkIds, serializeVerifiedParkIds, validateExpectedParkScope } from './session-verifier.js';
+import { evaluateFleetVerification, extractFleetParkProof, isJsonProviderContentType, isParkInVerifiedScope, parseExpectedParkIds, parseVerifiedParkIds, serializeVerifiedParkIds, validateExpectedParkScope } from './session-verifier.js';
 
 describe('Fleet provider session admission', () => {
     const valid = {
@@ -66,6 +66,26 @@ describe('Fleet provider session admission', () => {
             parkProof: proof,
             providerEndpointPath: '/api/fleet/ui/v1/user/parks',
         }, 'park-1')).toEqual({ ok: true });
+    });
+
+    test('rejects a missing current Fleet membership proof with a bounded provider reason', () => {
+        expect(evaluateFleetVerification({
+            ...valid,
+            bodyText: '',
+            authenticatedUiMarker: false,
+            parkProof: null,
+            providerEndpointPath: '/api/fleet/ui/v1/user/parks',
+        }, 'park-1')).toEqual({ ok: false, reason: 'Fleet provider did not return a valid park membership proof.' });
+    });
+
+    test.each([
+        ['application/json', true],
+        ['application/json; charset=utf-8', true],
+        ['application/jsonp', false],
+        ['text/html; application/json', false],
+        [undefined, false],
+    ])('accepts only an exact JSON media type: %s', (contentType, expected) => {
+        expect(isJsonProviderContentType(contentType)).toBe(expected);
     });
 
     test.each([

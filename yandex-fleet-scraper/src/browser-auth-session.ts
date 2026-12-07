@@ -62,8 +62,20 @@ export function toPublicVerificationError(error: unknown): string {
     if (/^Fleet verification did not remain on fleet\.yandex\.ru\.$/u.test(message)) return message;
     if (/^Fleet verification did not receive proof from the allowlisted park-access endpoint\.$/u.test(message)) return message;
     if (/^Fleet park proof is not bound to the observed provider endpoint\.$/u.test(message)) return message;
+    if (/^Fleet provider did not return a valid park membership proof\.$/u.test(message)) return message;
     if (/^Fleet page did not positively prove access to expected park /u.test(message)) return 'Fleet provider did not prove access to a configured park.';
     return 'Yandex session verification failed.';
+}
+
+export function shouldSuppressCompletedFailure(
+    transientState: BrowserAuthStatus | string | undefined,
+    failureStartedAt: string | undefined,
+    accountState: string,
+    storageStateVerifiedAt: Date | null | undefined,
+): boolean {
+    if (transientState !== 'FAILED' || accountState !== 'ACTIVE' || !failureStartedAt || !storageStateVerifiedAt) return false;
+    const failureTime = Date.parse(failureStartedAt);
+    return Number.isFinite(failureTime) && failureTime <= storageStateVerifiedAt.getTime();
 }
 
 type SessionRecord = {
