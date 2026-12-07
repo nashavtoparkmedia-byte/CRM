@@ -1,4 +1,4 @@
-import { isAllowedLoginRedirect, isAllowedLoginRequest, isBlockedOperationalUrl, isLoginCeremonyUrl, validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
+import { isAllowedLoginRedirect, isAllowedLoginRequest, isBlockedOperationalUrl, isLoginCeremonyUrl, shouldSuppressCompletedFailure, toPublicVerificationError, validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
 
 describe('browser-only Yandex auth relay input contract', () => {
     it('accepts bounded click and keyboard events', () => {
@@ -54,5 +54,28 @@ describe('browser-only Yandex auth relay input contract', () => {
         expect(isAllowedLoginRedirect('https://fleet.yandex.ru/login', 'https://fleet.yandex.ru/auth/step', 302)).toBe(true);
         expect(isAllowedLoginRedirect('https://fleet.yandex.ru/login', 'https://fleet.yandex.ru/map/drivers?park_id=secret', 302)).toBe(false);
         expect(isAllowedLoginRedirect('https://fleet.yandex.ru/login', 'https://fleet.yandex.ru/api/v1/parks', 302)).toBe(false);
+    });
+
+    it('exposes only bounded verification diagnostics', () => {
+        expect(toPublicVerificationError(new Error('Fleet page did not positively prove access to expected park secret-park-id.')))
+            .toBe('Fleet provider did not prove access to a configured park.');
+        expect(toPublicVerificationError(new Error('Fleet provider verification failed for configured park (park-1): Fleet page did not positively prove access to expected park park-1.')))
+            .toBe('Fleet provider did not prove access to a configured park.');
+        expect(toPublicVerificationError(new Error('Fleet provider verification failed: Fleet verification returned a non-JSON provider response.')))
+            .toBe('Fleet verification returned a non-JSON provider response.');
+        expect(toPublicVerificationError(new Error('Fleet page has no positive authenticated UI marker.')))
+            .toBe('Fleet page has no positive authenticated UI marker.');
+        expect(toPublicVerificationError(new Error('Fleet provider did not return a valid park membership proof.')))
+            .toBe('Fleet provider did not return a valid park membership proof.');
+        expect(toPublicVerificationError(new Error('provider returned cookies=secret')))
+            .toBe('Yandex session verification failed.');
+    });
+
+    it('only hides a relay failure when canonical verification is newer', () => {
+        const verifiedAt = new Date('2026-12-07T10:00:00.000Z');
+        expect(shouldSuppressCompletedFailure('FAILED', '2026-12-07T09:59:00.000Z', 'ACTIVE', verifiedAt)).toBe(true);
+        expect(shouldSuppressCompletedFailure('FAILED', '2026-12-07T10:01:00.000Z', 'ACTIVE', verifiedAt)).toBe(false);
+        expect(shouldSuppressCompletedFailure('FAILED', '2026-12-07T09:59:00.000Z', 'NEED_REAUTH', verifiedAt)).toBe(false);
+        expect(shouldSuppressCompletedFailure('FAILED', 'not-a-date', 'ACTIVE', verifiedAt)).toBe(false);
     });
 });

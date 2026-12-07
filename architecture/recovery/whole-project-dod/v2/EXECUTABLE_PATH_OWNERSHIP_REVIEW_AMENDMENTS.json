@@ -5491,6 +5491,210 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-provider-verifier-denominator-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The provider verifier and its reviewed source bindings changed only tracked governance bytes; executable ownership assignments, lifecycle, functional owner, exclusion semantics and runtime capabilities remain unchanged. This append-only amendment records the mechanical exact-inventory fingerprint transition.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior browser-auth runtime boundary governance review without rewriting its historical review."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "a38cf9a4bc8d763af9682c23555d2fb4b53ab6ac46635c17ba29b9e23cc601df",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "d585bb06fe1117448f7453d14a4bdabfdbe396d517dffabdaa9f3b9f6434c67d",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+          "previous_source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
+          "current_source_sha256": "e0a2f008864f0e189fd12db6d3a273c619cc2b27b747033ea0a6b5c9349549c0",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The verifier now uses the exact provider-owned read-only park membership endpoint and preserves the existing fail-closed account activation contract; only the reviewed source fingerprint changed."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-provider-verifier-diagnostics-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The provider verifier now rejects redirects and non-JSON responses and the existing relay reports bounded diagnostics; only reviewed source fingerprints and governance bytes changed. Executable ownership, lifecycle, functional owner, exclusion semantics and runtime capabilities remain unchanged.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the provider verifier denominator review without rewriting either prior amendment."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "d585bb06fe1117448f7453d14a4bdabfdbe396d517dffabdaa9f3b9f6434c67d",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "be4dc1c1d79c1a64314dfd53e59675b07aaacb27dcdf4da264a6003a367d6c92",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+          "previous_source_sha256": "e0a2f008864f0e189fd12db6d3a273c619cc2b27b747033ea0a6b5c9349549c0",
+          "current_source_sha256": "588ca661543d1fa0b1b5b8429b388617dba23909c79c260531609224a4aaf626",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The verifier adds redirect refusal, JSON media-type enforcement and bounded CLI failure output while preserving the exact read-only Fleet proof and fail-closed account activation contract."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-provider-verifier-governance-refresh-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The reviewed verifier and credential-boundary governance files were refreshed after the exact provider response, media-type, diagnostic, and timestamp fixes. The executable denominator count and all ownership, lifecycle, functional-owner, exclusion, and runtime capability semantics remain unchanged; only the mechanically derived tracked inventory fingerprint advances.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior provider verifier governance review without rewriting its historical review or ownership decisions."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "be4dc1c1d79c1a64314dfd53e59675b07aaacb27dcdf4da264a6003a367d6c92",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "c593e51c939f6ca50e93a09bc5ebed10839385bef925c36024b410b874b703bc",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-cli-failure-path-rebind-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The verifier CLI rejection callback now binds the caught error before producing the existing bounded diagnostic, fixing the failure path without changing provider requests, account activation, ownership, lifecycle, or runtime capability semantics.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior provider verifier governance review without rewriting its historical review or ownership decisions."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "c593e51c939f6ca50e93a09bc5ebed10839385bef925c36024b410b874b703bc",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "c593e51c939f6ca50e93a09bc5ebed10839385bef925c36024b410b874b703bc",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+          "previous_source_sha256": "588ca661543d1fa0b1b5b8429b388617dba23909c79c260531609224a4aaf626",
+          "current_source_sha256": "ec553819aceb369a6ac52676707d8729eff95293c2eecaa3c703420976bcc79e",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The CLI failure callback binds the caught verifier error before bounded diagnostic rendering; no provider, account, ownership, or activation semantics changed."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-governance-fingerprint-refresh-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The verifier failure-path source rebind and its required credential/context registry refresh change only architecture evidence bytes. The exact executable denominator, ownership assignments, lifecycle, functional owner, governed exclusions and runtime capability semantics remain unchanged; this amendment records the mechanically derived inventory fingerprint transition for the current tree.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior verifier failure-path source rebind without rewriting its historical review or source decision."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "c593e51c939f6ca50e93a09bc5ebed10839385bef925c36024b410b874b703bc",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77a570346827e8d7b0af4a076c79deac1e39bd22b9b22beeaf13707ec8bbdcaf",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }

@@ -21,6 +21,33 @@ export type FleetVerificationResult =
     | { ok: true }
     | { ok: false; reason: string };
 
+/** Only the JSON media type is accepted; lookalikes such as application/jsonp
+ * must fail closed even when a provider appends a charset parameter. */
+export function isJsonProviderContentType(contentType: string | undefined): boolean {
+    const mediaType = (contentType ?? '').split(';', 1)[0]?.trim().toLowerCase();
+    return mediaType === 'application/json';
+}
+
+/** Keep CLI diagnostics bounded to verifier-owned, non-sensitive reasons. */
+export function toFleetVerificationDiagnostic(error: unknown): string {
+    const rawMessage = error instanceof Error ? error.message : '';
+    const message = rawMessage
+        .replace(/^Fleet provider verification failed for configured park \([^)]*\): /u, '')
+        .replace(/^Fleet provider verification failed: /u, '');
+    if (/^Fleet session redirected to Yandex login\.$/u.test(message)) return message;
+    if (/^Fleet session has no authenticated park access\.$/u.test(message)) return message;
+    if (/^Fleet page has no positive authenticated UI marker\.$/u.test(message)) return message;
+    if (/^Fleet provider did not return a valid park membership proof\.$/u.test(message)) return message;
+    if (/^Fleet verification returned a non-success HTTP status\.$/u.test(message)) return message;
+    if (/^Fleet verification returned a non-JSON provider response\.$/u.test(message)) return message;
+    if (/^Fleet verification returned an invalid URL\.$/u.test(message)) return message;
+    if (/^Fleet verification did not remain on fleet\.yandex\.ru\.$/u.test(message)) return message;
+    if (/^Fleet verification did not receive proof from the allowlisted park-access endpoint\.$/u.test(message)) return message;
+    if (/^Fleet park proof is not bound to the observed provider endpoint\.$/u.test(message)) return message;
+    if (/^Fleet page did not positively prove access to expected park /u.test(message)) return 'Fleet provider did not prove access to a configured park.';
+    return 'Yandex session verification failed.';
+}
+
 /**
  * Evaluate only the provider-visible, read-only signals required before an
  * Account may become ACTIVE. This function is deliberately side-effect free so
@@ -30,7 +57,7 @@ export function evaluateFleetVerification(
     observation: FleetVerificationObservation,
     expectedParkId: string,
 ): FleetVerificationResult {
-    if (observation.status === null || observation.status < 200 || observation.status >= 400) {
+    if (observation.status === null || observation.status < 200 || observation.status >= 300) {
         return { ok: false, reason: 'Fleet verification returned a non-success HTTP status.' };
     }
 
@@ -53,7 +80,14 @@ export function evaluateFleetVerification(
         return { ok: false, reason: 'Fleet session has no authenticated park access.' };
     }
 
-    if (!observation.authenticatedUiMarker) {
+    // The current Fleet SPA renders only a short shell on this route. A
+    // structured provider park proof is authoritative even when that shell
+    // does not contain a stable human-readable "drivers" marker.
+    if (!observation.parkProof && observation.providerEndpointPath === FLEET_PARKS_ENDPOINT_PATH) {
+        return { ok: false, reason: 'Fleet provider did not return a valid park membership proof.' };
+    }
+
+    if (!observation.authenticatedUiMarker && !observation.parkProof) {
         return { ok: false, reason: 'Fleet page has no positive authenticated UI marker.' };
     }
 
@@ -75,10 +109,11 @@ export function evaluateFleetVerification(
 const CAPABILITY_KEYS = ['capabilities', 'permissions', 'roles'];
 const DISPLAY_KEYS = ['name', 'title', 'park_name', 'parkName'];
 const PARK_ENDPOINT_PATH = /^\/api\/(?:v1\/)?parks(?:\/(?:access|scope|list))?$/u;
+const FLEET_PARKS_ENDPOINT_PATH = '/api/fleet/ui/v1/user/parks';
 const AFFIRMATIVE_CAPABILITY = /^(?:read[_:-]?)?(?:drivers?|contractors?|fleet|park)(?:[_:-]?(?:read|view|list|access))?$/iu;
 
 export function isAllowedFleetParkEndpoint(pathname: string): boolean {
-    return PARK_ENDPOINT_PATH.test(pathname);
+    return PARK_ENDPOINT_PATH.test(pathname) || pathname === FLEET_PARKS_ENDPOINT_PATH;
 }
 
 function hasAffirmativeCapability(candidate: unknown): boolean {
@@ -120,6 +155,31 @@ function proofCandidates(payload: unknown): unknown[] {
  */
 export function extractFleetParkProof(payload: unknown, expectedParkId: string, endpointPath = '/api/parks'): FleetParkProof | null {
     if (!isAllowedFleetParkEndpoint(endpointPath)) return null;
+
+    // Fleet's current read-only parks contract is the authoritative provider
+    // membership list. A query-string or HTML reflection is never sufficient.
+    // Require exactly one well-formed record with provider metadata so a bare
+    // echoed id cannot manufacture admission.
+    if (endpointPath === FLEET_PARKS_ENDPOINT_PATH) {
+        if (!payload || typeof payload !== 'object') return null;
+        const root = payload as Record<string, unknown>;
+        const memberships = Array.isArray(root.parks) ? root.parks : [];
+        const matches = memberships.filter(candidate => candidate && typeof candidate === 'object'
+            && (candidate as Record<string, unknown>).id === expectedParkId) as Record<string, unknown>[];
+        if (matches.length !== 1) return null;
+        const membership = matches[0];
+        const displayName = typeof membership.name === 'string' && membership.name.trim().length >= 2 ? membership.name.trim() : null;
+        const brand = typeof membership.brand === 'string' && membership.brand.trim().length >= 1;
+        const specifications = Array.isArray(membership.specifications)
+            && membership.specifications.length > 0
+            && membership.specifications.every(value => typeof value === 'string' && value.trim().length > 0);
+
+        if (displayName && brand && specifications) {
+            return { parkId: expectedParkId, displayName, capabilityKey: 'parks.membership', endpointPath };
+        }
+        return null;
+    }
+
     for (const value of proofCandidates(payload)) {
         if (!value || typeof value !== 'object') continue;
         const record = value as Record<string, unknown>;
@@ -151,6 +211,12 @@ export function parseExpectedParkIds(raw: string | undefined): string[] {
         throw new Error('YFS_EXPECTED_PARK_IDS contains an invalid park identifier.');
     }
     return [...new Set(ids)];
+}
+
+export function validateExpectedParkScope(parkIds: string[]): void {
+    if (parkIds.length !== 6 || new Set(parkIds).size !== 6 || parkIds.some(id => !/^[A-Za-z0-9_-]{3,128}$/.test(id))) {
+        throw new Error('YFS_EXPECTED_PARK_IDS must contain exactly six unique valid park identifiers.');
+    }
 }
 
 export function serializeVerifiedParkIds(ids: string[]): string {

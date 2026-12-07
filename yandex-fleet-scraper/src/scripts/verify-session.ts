@@ -10,9 +10,11 @@ import type { FleetEnrollmentRevision } from './enroll-session.js';
 import {
     evaluateFleetVerification,
     extractFleetParkProof,
+    isJsonProviderContentType,
     parseExpectedParkIds,
     serializeVerifiedParkIds,
-    type FleetParkProof,
+    toFleetVerificationDiagnostic,
+    validateExpectedParkScope,
 } from '../lib/session-verifier.js';
 
 chromium.use(stealthPlugin());
@@ -21,16 +23,15 @@ chromium.use(stealthPlugin());
  * Read-only Fleet provider admission for an enrolled Account.
  *
  * This is the only command allowed to set storageStateVerifiedAt and ACTIVE.
- * It visits the read-only drivers view for every configured park, rejects
- * login redirects/no-park responses, and activates only after every park has
- * passed. It never submits a provider mutation.
+ * It performs one exact provider-owned read of the authorized park list,
+ * rejects login redirects/malformed or incomplete membership responses, and
+ * activates only after every configured park has passed. It never navigates
+ * the operational SPA or submits a provider mutation.
  */
 const prisma = new PrismaClient();
 
 export async function verifyFleetSession(accountId: string, parkIds = parseExpectedParkIds(process.env.YFS_EXPECTED_PARK_IDS), expectedEnrollmentRevision?: FleetEnrollmentRevision): Promise<void> {
-    if (parkIds.length !== 6) {
-        throw new Error('YFS_EXPECTED_PARK_IDS must contain exactly six unique park identifiers.');
-    }
+    validateExpectedParkScope(parkIds);
 
     const account = await prisma.account.findUnique({
         where: { id: accountId },
@@ -54,40 +55,35 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
     let context: import('playwright').BrowserContext | undefined;
     try {
         context = await browser.newContext({ storageState: storageState as any });
+        const providerEndpointPath = '/api/fleet/ui/v1/user/parks';
+        const page = await context.newPage();
+        const response = await page.request.get(`https://fleet.yandex.ru${providerEndpointPath}`, { maxRedirects: 0, timeout: 30000 });
+        const finalUrl = response.url();
+        let observedProviderPath: string | null = null;
+        try {
+            const final = new URL(finalUrl);
+            if (final.origin === 'https://fleet.yandex.ru' && final.pathname === providerEndpointPath && final.search === '') {
+                observedProviderPath = providerEndpointPath;
+            }
+        } catch { /* evaluator reports an invalid final URL */ }
+        const contentType = response.headers()['content-type'];
+        if (!isJsonProviderContentType(contentType)) throw new Error('Fleet verification returned a non-JSON provider response.');
+        const body = await response.text();
+        let payload: unknown = null;
+        try { payload = JSON.parse(body); } catch { /* evaluator reports malformed provider data */ }
+        await page.close().catch(() => undefined);
+
         for (const parkId of parkIds) {
-            const page = await context.newPage();
-            const proofPromises: Array<Promise<FleetParkProof | null>> = [];
-            page.on('response', response => {
-                const responseUrl = new URL(response.url());
-                if (responseUrl.origin !== 'https://fleet.yandex.ru') return;
-                if (!/^\/api\/(?:v1\/)?parks(?:\/(?:access|scope|list))?$/u.test(responseUrl.pathname)) return;
-                if (response.status() < 200 || response.status() >= 300) return;
-                if (!response.headers()['content-type']?.toLowerCase().includes('application/json')) return;
-                proofPromises.push((async () => {
-                    try {
-                        return extractFleetParkProof(await response.json(), parkId, responseUrl.pathname);
-                    } catch {
-                        return null;
-                    }
-                })());
-            });
-            const response = await page.goto(
-                `https://fleet.yandex.ru/map/drivers?park_id=${encodeURIComponent(parkId)}`,
-                { waitUntil: 'domcontentloaded', timeout: 30000 },
-            );
-            await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => undefined);
-            const parkProof = (await Promise.all(proofPromises)).find(Boolean) || null;
-            const bodyText = (await page.locator('body').innerText().catch(() => '')).slice(0, 4000);
+            const parkProof = extractFleetParkProof(payload, parkId, providerEndpointPath);
             const result = evaluateFleetVerification({
-                finalUrl: page.url(),
-                status: response?.status() ?? null,
-                bodyText,
+                finalUrl,
+                status: response.status(),
+                bodyText: '',
                 parkProof,
-                providerEndpointPath: parkProof?.endpointPath ?? null,
-                authenticatedUiMarker: /водител|drivers|contractors|диспетчерская/i.test(bodyText),
+                providerEndpointPath: observedProviderPath,
+                authenticatedUiMarker: false,
             }, parkId);
-            await page.close().catch(() => undefined);
-            if (!result.ok) throw new Error(`Fleet provider verification failed for configured park (${result.reason})`);
+            if (!result.ok) throw new Error(`Fleet provider verification failed: ${result.reason}`);
         }
 
         const activated = await prisma.account.updateMany({
@@ -123,7 +119,10 @@ async function main(): Promise<void> {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     main()
         .catch((error: unknown) => {
-            console.error(error instanceof Error ? error.message : 'Fleet provider verification failed.');
+            // Keep provider response details and configured park identifiers out
+            // of CLI logs; the authenticated CRM relay exposes only bounded
+            // diagnostics through toPublicVerificationError().
+            console.error(toFleetVerificationDiagnostic(error));
             process.exitCode = 1;
         })
         .finally(() => prisma.$disconnect());

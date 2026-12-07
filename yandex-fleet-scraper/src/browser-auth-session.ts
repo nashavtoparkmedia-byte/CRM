@@ -43,6 +43,41 @@ export type BrowserAuthStatus =
     | 'FAILED'
     | 'CANCELLED';
 
+/**
+ * Convert verifier failures to a useful, non-sensitive API diagnostic. The
+ * provider response, cookies, credentials and raw park identifiers are never
+ * returned to the CRM caller.
+ */
+export function toPublicVerificationError(error: unknown): string {
+    const rawMessage = error instanceof Error ? error.message : '';
+    const message = rawMessage
+        .replace(/^Fleet provider verification failed for configured park \([^)]*\): /u, '')
+        .replace(/^Fleet provider verification failed: /u, '');
+    if (/^Fleet session redirected to Yandex login\.$/u.test(message)) return message;
+    if (/^Fleet session has no authenticated park access\.$/u.test(message)) return message;
+    if (/^Fleet page has no positive authenticated UI marker\.$/u.test(message)) return message;
+    if (/^Fleet verification returned a non-success HTTP status\.$/u.test(message)) return message;
+    if (/^Fleet verification returned a non-JSON provider response\.$/u.test(message)) return message;
+    if (/^Fleet verification returned an invalid URL\.$/u.test(message)) return message;
+    if (/^Fleet verification did not remain on fleet\.yandex\.ru\.$/u.test(message)) return message;
+    if (/^Fleet verification did not receive proof from the allowlisted park-access endpoint\.$/u.test(message)) return message;
+    if (/^Fleet park proof is not bound to the observed provider endpoint\.$/u.test(message)) return message;
+    if (/^Fleet provider did not return a valid park membership proof\.$/u.test(message)) return message;
+    if (/^Fleet page did not positively prove access to expected park /u.test(message)) return 'Fleet provider did not prove access to a configured park.';
+    return 'Yandex session verification failed.';
+}
+
+export function shouldSuppressCompletedFailure(
+    transientState: BrowserAuthStatus | string | undefined,
+    failureStartedAt: string | undefined,
+    accountState: string,
+    storageStateVerifiedAt: Date | null | undefined,
+): boolean {
+    if (transientState !== 'FAILED' || accountState !== 'ACTIVE' || !failureStartedAt || !storageStateVerifiedAt) return false;
+    const failureTime = Date.parse(failureStartedAt);
+    return Number.isFinite(failureTime) && failureTime <= storageStateVerifiedAt.getTime();
+}
+
 type SessionRecord = {
     accountId: string;
     operatorId: string;
@@ -55,6 +90,13 @@ type SessionRecord = {
     error: string | null;
     finishPromise: Promise<void> | null;
     timeout: NodeJS.Timeout | null;
+};
+
+type CompletedFailure = {
+    operatorId: string;
+    relayId: string;
+    failedAt: string;
+    error: string;
 };
 
 const MAX_INPUT_TEXT = 512;
@@ -137,6 +179,7 @@ export function validateBrowserAuthInput(input: unknown): BrowserAuthInput {
  */
 export class BrowserAuthSessionManager {
     private readonly sessions = new Map<string, SessionRecord>();
+    private readonly completedFailures = new Map<string, CompletedFailure>();
     private readonly starting = new Set<string>();
     private readonly retiredRelayIds = new Set<string>();
 
@@ -161,6 +204,7 @@ export class BrowserAuthSessionManager {
         }
         if (existing) return { started: false, status: existing.state, relayId: existing.relayId };
         if (this.retiredRelayIds.has(relayId)) throw new Error('The browser authorization session has expired; refresh and start again.');
+        this.completedFailures.delete(accountId);
         if (this.starting.has(accountId)) throw new Error('A Yandex login session is already starting.');
         this.starting.add(accountId);
 
@@ -393,8 +437,16 @@ export class BrowserAuthSessionManager {
                 const enrollmentRevision = await enrollFleetSession(accountId, session.profileDir);
                 await verifyFleetSession(accountId, parkIds, enrollmentRevision);
                 session.state = 'ACTIVE';
+                this.completedFailures.delete(accountId);
             } catch (error: unknown) {
-                session.error = error instanceof Error ? error.message : 'Fleet verification failed.';
+                session.error = toPublicVerificationError(error);
+                this.completedFailures.set(accountId, {
+                    operatorId,
+                    relayId: session.relayId,
+                    failedAt: new Date().toISOString(),
+                    error: session.error,
+                });
+                console.warn(`[BrowserAuth] ${session.error}`);
                 session.state = 'FAILED';
                 throw error;
             } finally {
@@ -430,6 +482,11 @@ export class BrowserAuthSessionManager {
 
     get(accountId: string, operatorId: string, relayId: string): { state: BrowserAuthStatus; startedAt: string; error: string | null } | null {
         const session = this.owned(accountId, operatorId, relayId);
-        return session ? { state: session.state, startedAt: session.startedAt, error: session.error } : null;
+        if (session) return { state: session.state, startedAt: session.startedAt, error: session.error };
+        const failure = this.completedFailures.get(accountId);
+        if (failure && failure.operatorId === operatorId && failure.relayId === relayId) {
+            return { state: 'FAILED', startedAt: failure.failedAt, error: failure.error };
+        }
+        return null;
     }
 }
