@@ -1,4 +1,4 @@
-import { evaluateFleetVerification, extractFleetParkProof, isParkInVerifiedScope, parseExpectedParkIds, parseVerifiedParkIds, serializeVerifiedParkIds } from './session-verifier.js';
+import { evaluateFleetVerification, extractFleetParkProof, isParkInVerifiedScope, parseExpectedParkIds, parseVerifiedParkIds, serializeVerifiedParkIds, validateExpectedParkScope } from './session-verifier.js';
 
 describe('Fleet provider session admission', () => {
     const valid = {
@@ -22,7 +22,7 @@ describe('Fleet provider session admission', () => {
         ['empty SPA', { ...valid, bodyText: '', authenticatedUiMarker: false, parkProof: null }],
         ['missing expected park proof', { ...valid, parkProof: null }],
         ['wrong park proof', { ...valid, parkProof: { parkId: 'park-2', displayName: 'Other', capabilityKey: 'drivers', endpointPath: '/api/parks' } }],
-        ['missing authenticated UI marker', { ...valid, authenticatedUiMarker: false }],
+        ['missing authenticated UI marker and structured proof', { ...valid, authenticatedUiMarker: false, parkProof: null }],
         ['unbound provider endpoint', { ...valid, providerEndpointPath: '/api/unrelated' }],
         ['unbound proof endpoint', { ...valid, parkProof: { ...valid.parkProof, endpointPath: '/api/v1/parks' } }],
     ])('rejects %s', (_name, observation) => {
@@ -47,6 +47,36 @@ describe('Fleet provider session admission', () => {
         expect(extractFleetParkProof({ park_id: 'park-1', name: 'Yoko', permissions: ['drivers'] }, 'park-1', '/api/other')).toBeNull();
     });
 
+    test('accepts current Fleet profile membership proof without a fragile UI marker', () => {
+        const profile = {
+            parks: [{ id: 'park-1', name: 'Yoko', brand: 'Yandex', specifications: ['drivers', 'orders'] }],
+        };
+        const proof = extractFleetParkProof(profile, 'park-1', '/api/fleet/ui/v1/user/parks');
+        expect(proof).toEqual({
+            parkId: 'park-1',
+            displayName: 'Yoko',
+            capabilityKey: 'parks.membership',
+            endpointPath: '/api/fleet/ui/v1/user/parks',
+        });
+        expect(evaluateFleetVerification({
+            ...valid,
+            bodyText: '',
+            authenticatedUiMarker: false,
+            parkProof: proof,
+            providerEndpointPath: '/api/fleet/ui/v1/user/parks',
+        }, 'park-1')).toEqual({ ok: true });
+    });
+
+    test.each([
+        ['missing membership', { parks: [] }],
+        ['missing provider metadata', { parks: [{ id: 'park-1', name: 'Yoko', brand: 'Yandex', specifications: [] }] }],
+        ['wrong current park', { parks: [{ id: 'park-2', name: 'Other', brand: 'Yandex', specifications: ['drivers'] }] }],
+        ['reflected id only', { parks: [{ id: 'park-1' }] }],
+        ['ambiguous duplicate membership', { parks: [{ id: 'park-1', name: 'Yoko', brand: 'Yandex', specifications: ['drivers'] }, { id: 'park-1', name: 'Yoko copy', brand: 'Yandex', specifications: ['drivers'] }] }],
+    ])('rejects current Fleet profile proof when %s', (_name, payload) => {
+        expect(extractFleetParkProof(payload, 'park-1', '/api/fleet/ui/v1/user/parks')).toBeNull();
+    });
+
     test('round-trips the exact verified park scope', () => {
         const encoded = serializeVerifiedParkIds(['park-2', 'park-1', 'park-1']);
         expect(encoded).toBe('["park-1","park-2"]');
@@ -59,5 +89,13 @@ describe('Fleet provider session admission', () => {
         expect(isParkInVerifiedScope('{"park-1":true}', 'park-1')).toBe(false);
         expect(isParkInVerifiedScope('["park-2"]', 'park-1')).toBe(false);
         expect(isParkInVerifiedScope('["park-1"]', 'park-1')).toBe(true);
+    });
+
+    test('requires exactly six unique valid park ids before activation', () => {
+        expect(() => validateExpectedParkScope(['a', 'b', 'c', 'd', 'e', 'f'])).toThrow('exactly six');
+        expect(() => validateExpectedParkScope(['park-1', 'park-2', 'park-3', 'park-4', 'park-5', 'park-5'])).toThrow('exactly six');
+        expect(() => validateExpectedParkScope(['park-1', 'park-2', 'park-3', 'park-4', 'park-5'])).toThrow('exactly six');
+        expect(() => validateExpectedParkScope(['park-1', 'park-2', 'park-3', 'park-4', 'park-5', 'bad id'])).toThrow('exactly six');
+        expect(() => validateExpectedParkScope(['park-1', 'park-2', 'park-3', 'park-4', 'park-5', 'park-6'])).not.toThrow();
     });
 });

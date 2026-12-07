@@ -58,6 +58,14 @@ Partial update 2026-12-07: the Yandex Fleet login button redirects to the
 parameters). This route remains inside the relay's login ceremony; enrollment
 must not start on that navigation. The URL is allowlisted by the existing
 ceremony predicate while operational Fleet navigation remains blocked.
+The current Fleet read-only admission proof is the exact `GET
+/api/fleet/ui/v1/user/parks` contract: verifier admission requires one
+unambiguous, well-formed provider membership record for each expected park,
+including id, name, brand and non-empty specifications. A bare `park_id`, URL,
+HTML marker, or HTTP 200 remains insufficient; the structured provider proof
+also permits the SPA shell to omit a stable "drivers" text marker. Verification
+uses this exact GET and does not navigate the operational SPA or trigger its
+tutorial/mutation requests.
 
 # YOKO CRM — Engineering Map
 

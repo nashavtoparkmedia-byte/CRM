@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import fs from 'node:fs';
 import client from 'prom-client';
 import { createCheckHistoryQueueV1, createFleetRedisV1 } from './infrastructure/bullmq.js';
-import { BrowserAuthSessionManager, validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
+import { BrowserAuthSessionManager, toPublicVerificationError, validateBrowserAuthInput, validateBrowserAuthRelayHeaders } from './browser-auth-session.js';
 
 const prisma = new PrismaClient();
 const fastify = Fastify({ logger: true });
@@ -368,8 +368,10 @@ fastify.post('/admin/browser-auth/finish', async (request, reply) => {
         if (!operatorId) return;
         await browserAuthSessions.finish(browserAuthAccountId(), operatorId.operatorId, operatorId.relayId);
         return reply.send({ ok: true, state: 'ACTIVE' });
-    } catch {
-        return reply.code(409).send({ ok: false, state: 'NEED_REAUTH', error: 'Yandex session verification failed.' });
+    } catch (error: unknown) {
+        const reason = toPublicVerificationError(error);
+        request.log.warn({ reason }, 'Yandex session verification failed');
+        return reply.code(409).send({ ok: false, state: 'NEED_REAUTH', error: reason });
     }
 });
 
