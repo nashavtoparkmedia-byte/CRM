@@ -863,21 +863,29 @@ async function findCarById(
             }),
             signal: providerSignal(deadline),
         })
-        if (!res.ok) {
+        if (res.ok) {
+            const data = await res.json()
+            const match = (data?.driver_profiles || []).find((entry: any) =>
+                entry?.driver_profile?.id === driverProfileId && entry?.car?.id === carId)
+            if (match?.car) {
+                return {
+                    brand: match.car.brand,
+                    model: match.car.model,
+                    plate: match.car.number,
+                    color: match.car.color,
+                    year: match.car.year,
+                }
+            }
+            // Some Fleet accounts return a row unrelated to the requested
+            // driver_profile.id.  Never trust that row; use the authoritative
+            // car id from v2 and the same park-scoped catalogue contract.
+            console.warn('[findCarById] profile/car identifiers did not match; checking park cars')
+        } else {
             console.warn('[findCarById] Yandex status', res.status)
-            return null
         }
-        const data = await res.json()
-        const match = (data?.driver_profiles || []).find((entry: any) =>
-            entry?.driver_profile?.id === driverProfileId && entry?.car?.id === carId)
-        if (!match?.car) return null
-        return {
-            brand: match.car.brand,
-            model: match.car.model,
-            plate: match.car.number,
-            color: match.car.color,
-            year: match.car.year,
-        }
+
+        const fallback = await lookupParkCar(connection, carId, deadline)
+        return fallback.state === 'found' ? fallback.car : null
     } catch (error: unknown) {
         console.warn('[findCarById] Yandex lookup failed:', error instanceof Error ? error.message : String(error))
         return null

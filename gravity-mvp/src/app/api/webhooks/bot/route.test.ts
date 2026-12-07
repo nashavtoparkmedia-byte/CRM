@@ -1771,6 +1771,10 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
     let taskCounter: number
     let missingProfiles: Set<string>
     let membershipDown: boolean
+    let ignoreProfileIdFilter: boolean
+    let noAssignedCar: boolean
+    let carsListStatus: number
+    let carsListMode: 'park' | 'foreign'
 
     const reply = (status: number, body?: unknown) => {
         const text = body === undefined ? '' : JSON.stringify(body)
@@ -1793,14 +1797,20 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             if (!owner || owner !== park || missingProfiles.has(profile as string)) return reply(404, { message: 'driver not found' })
             if (method === 'GET') {
                 await hooks.onProfileGet?.()
-                return reply(200, { car_id: `car-${owner}`, account: { balance_limit: '0' }, person: { full_name: { last_name: 'Test', first_name: 'Driver' } } })
+                return reply(200, {
+                    ...(noAssignedCar ? {} : { car_id: `car-${owner}` }),
+                    account: { balance_limit: '0' },
+                    person: { full_name: { last_name: 'Test', first_name: 'Driver' } },
+                })
             }
             if (method === 'PUT') return reply(204)
         }
         if (url.endsWith('/v1/parks/cars/list')) {
             const listed = body?.query?.park?.id
             if (listed !== park) return reply(403, { message: 'park mismatch' })
-            return reply(200, { cars: [{ id: `car-${listed}`, brand: 'Brand', model: listed, number: `N-${listed}` }], total: 1 })
+            if (carsListStatus !== 200) return reply(carsListStatus, { message: 'cars unavailable' })
+            const id = carsListMode === 'foreign' ? 'car-foreign-park' : `car-${listed}`
+            return reply(200, { cars: [{ id, brand: 'Brand', model: listed, number: `N-${listed}` }], total: 1 })
         }
         if (url.endsWith('/v1/parks/driver-profiles/list')) {
             const listed = body?.query?.park?.id
@@ -1810,7 +1820,9 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
             return reply(200, {
                 driver_profiles: drivers
                     .filter((candidate) => (requestedProfile
-                        ? (candidate.externalDriverProfileId || candidate.yandexDriverId) === requestedProfile
+                        ? (ignoreProfileIdFilter
+                            ? candidate.externalParkId !== listed
+                            : (candidate.externalDriverProfileId || candidate.yandexDriverId) === requestedProfile)
                         : candidate.externalParkId === listed) && candidate.dismissedAt === null
                         && (requestedProfile ? (candidate.externalDriverProfileId || candidate.yandexDriverId) : candidate.externalDriverProfileId)
                         && !missingProfiles.has(candidate.externalDriverProfileId || candidate.yandexDriverId))
@@ -1854,6 +1866,10 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
         taskCounter = 0
         missingProfiles = new Set()
         membershipDown = false
+        ignoreProfileIdFilter = false
+        noAssignedCar = false
+        carsListStatus = 200
+        carsListMode = 'park'
         mocks.findDriverTelegramFirst.mockImplementation(async () => ({
             id: 'mapping-1',
             driverId: 'driver-1',
@@ -1942,6 +1958,50 @@ describe('R-OWNER-28: one Telegram account acts on the same person\'s own Driver
                 && (call.body.query.text === '79030000001' || call.body.query.driver_profile?.id?.length === 1))).toBe(true)
             // D2 writes nothing: no Telegram link is created or moved.
             expect(mocks.upsertDriverTelegramLink).not.toHaveBeenCalled()
+        })
+
+        test('falls back to the park car catalogue when Fleet ignores the profile-id filter', async () => {
+            selectedPark = NASH
+            ignoreProfileIdFilter = true
+
+            const response = await act('check_link')
+
+            await expect(response.json()).resolves.toMatchObject({
+                linked: true,
+                carInfo: `Brand ${NASH} N-${NASH}`,
+            })
+            expect(calls.filter((call) => call.url.endsWith('/v1/parks/cars/list'))).toHaveLength(1)
+            expect(calls.every((call) => call.park === NASH)).toBe(true)
+        })
+
+        test('fails closed when the assigned car is absent from the selected park', async () => {
+            selectedPark = NASH
+            ignoreProfileIdFilter = true
+            carsListMode = 'foreign'
+
+            const response = await act('check_link')
+
+            await expect(response.json()).resolves.toMatchObject({ linked: true, carInfo: null })
+        })
+
+        test('fails closed when the park car lookup returns an API error', async () => {
+            selectedPark = NASH
+            ignoreProfileIdFilter = true
+            carsListStatus = 503
+
+            const response = await act('check_link')
+
+            await expect(response.json()).resolves.toMatchObject({ linked: true, carInfo: null })
+        })
+
+        test('does not look up a car when the provider profile has no car_id', async () => {
+            selectedPark = NASH
+            noAssignedCar = true
+
+            const response = await act('check_link')
+
+            await expect(response.json()).resolves.toMatchObject({ linked: true, carInfo: null })
+            expect(calls.some((call) => call.url.endsWith('/v1/parks/cars/list'))).toBe(false)
         })
 
         test.each([
@@ -2809,16 +2869,18 @@ describe('B4: every provider call is bounded and nothing changes after the bot g
             expect(elapsed).toBeLessThanOrEqual(4_100)
         })
 
-        test('a rate-limited narrow car lookup shows no car without scanning the catalogue', async () => {
+        test('a rate-limited narrow car lookup fails closed when the park catalogue is also unavailable', async () => {
             mocks.providerFetch.mockResolvedValueOnce(reply({ car_id: 'car-9' }))
+            mocks.providerFetch.mockResolvedValueOnce(reply({ message: 'rate limited' }, 429))
             mocks.providerFetch.mockResolvedValueOnce(reply({ message: 'rate limited' }, 429))
 
             const { response, elapsed } = await timed(act('check_link'))
 
             await expect(response.json()).resolves.toMatchObject({ linked: true, carInfo: null })
             expect(elapsed).toBeLessThan(4_100)
-            expect(mocks.providerFetch).toHaveBeenCalledTimes(2)
+            expect(mocks.providerFetch).toHaveBeenCalledTimes(3)
             expect(String(mocks.providerFetch.mock.calls[1][0])).toContain('/v1/parks/driver-profiles/list')
+            expect(String(mocks.providerFetch.mock.calls[2][0])).toContain('/v1/parks/cars/list')
             expect(mocks.patchDriverTelegramLink).not.toHaveBeenCalled()
         })
     })
