@@ -5479,15 +5479,7 @@
         "tracked_inventory_sha256": "a38cf9a4bc8d763af9682c23555d2fb4b53ab6ac46635c17ba29b9e23cc601df",
         "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
       },
-      "source_hash_rebinds": [
-        {
-          "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-          "previous_source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
-          "current_source_sha256": "e0a2f008864f0e189fd12db6d3a273c619cc2b27b747033ea0a6b5c9349549c0",
-          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
-          "review_rationale": "The verifier now uses the exact provider-owned read-only park membership endpoint and preserves the existing fail-closed account activation contract; only the reviewed source fingerprint changed."
-        }
-      ],
+      "source_hash_rebinds": [],
       "unassigned_tracked_surfaces": [],
       "invariants": {
         "assignments_added": 0,
@@ -5523,7 +5515,15 @@
         "tracked_inventory_sha256": "d585bb06fe1117448f7453d14a4bdabfdbe396d517dffabdaa9f3b9f6434c67d",
         "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
       },
-      "source_hash_rebinds": [],
+      "source_hash_rebinds": [
+        {
+          "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
+          "previous_source_sha256": "1b8a3a40b7a5658fd4f1913de8b340060d2f229f30cde76886ef9789f5352299",
+          "current_source_sha256": "e0a2f008864f0e189fd12db6d3a273c619cc2b27b747033ea0a6b5c9349549c0",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The verifier now uses the exact provider-owned read-only park membership endpoint and preserves the existing fail-closed account activation contract; only the reviewed source fingerprint changed."
+        }
+      ],
       "unassigned_tracked_surfaces": [],
       "invariants": {
         "assignments_added": 0,
