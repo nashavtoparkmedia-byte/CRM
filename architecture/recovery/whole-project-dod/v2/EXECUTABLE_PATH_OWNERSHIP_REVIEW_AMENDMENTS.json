@@ -5659,6 +5659,42 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "yfs-browser-auth-governance-fingerprint-refresh-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_BROWSER_ONLY_YANDEX_AUTHORIZATION",
+      "reason": "The verifier failure-path source rebind and its required credential/context registry refresh change only architecture evidence bytes. The exact executable denominator, ownership assignments, lifecycle, functional owner, governed exclusions and runtime capability semantics remain unchanged; this amendment records the mechanically derived inventory fingerprint transition for the current tree.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_YFS_AUTH_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior verifier failure-path source rebind without rewriting its historical review or source decision."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "c593e51c939f6ca50e93a09bc5ebed10839385bef925c36024b410b874b703bc",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77a570346827e8d7b0af4a076c79deac1e39bd22b9b22beeaf13707ec8bbdcaf",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
