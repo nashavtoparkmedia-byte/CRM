@@ -65,7 +65,10 @@ export function isLoginCeremonyUrl(rawUrl: string): boolean {
     try {
         const url = new URL(rawUrl);
         if (url.protocol !== 'https:' || !['fleet.yandex.ru', 'passport.yandex.ru'].includes(url.hostname)) return false;
-        return /^\/(?:$|login(?:\/|$)|auth(?:\/|$)|oauth(?:\/|$)|passport(?:\/|$)|pwl-yandex\/auth(?:\/|$))/u.test(url.pathname);
+        if (/^\/pwl-yandex\/auth(?:\/|$)/u.test(url.pathname)) {
+            return url.origin === 'https://passport.yandex.ru';
+        }
+        return /^\/(?:$|login(?:\/|$)|auth(?:\/|$)|oauth(?:\/|$)|passport(?:\/|$))/u.test(url.pathname);
     } catch { return false; }
 }
 
