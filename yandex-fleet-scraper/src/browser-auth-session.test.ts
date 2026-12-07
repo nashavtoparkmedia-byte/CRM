@@ -61,6 +61,8 @@ describe('browser-only Yandex auth relay input contract', () => {
             .toBe('Fleet provider did not prove access to a configured park.');
         expect(toPublicVerificationError(new Error('Fleet provider verification failed for configured park (park-1): Fleet page did not positively prove access to expected park park-1.')))
             .toBe('Fleet provider did not prove access to a configured park.');
+        expect(toPublicVerificationError(new Error('Fleet provider verification failed: Fleet verification returned a non-JSON provider response.')))
+            .toBe('Fleet verification returned a non-JSON provider response.');
         expect(toPublicVerificationError(new Error('Fleet page has no positive authenticated UI marker.')))
             .toBe('Fleet page has no positive authenticated UI marker.');
         expect(toPublicVerificationError(new Error('provider returned cookies=secret')))

@@ -19,6 +19,7 @@ describe('Fleet provider session admission', () => {
         ['no park access', { ...valid, bodyText: 'Парки не найдены' }],
         ['wrong host', { ...valid, finalUrl: 'https://example.test/' }],
         ['provider failure', { ...valid, status: 503 }],
+        ['redirect response', { ...valid, status: 302 }],
         ['empty SPA', { ...valid, bodyText: '', authenticatedUiMarker: false, parkProof: null }],
         ['missing expected park proof', { ...valid, parkProof: null }],
         ['wrong park proof', { ...valid, parkProof: { parkId: 'park-2', displayName: 'Other', capabilityKey: 'drivers', endpointPath: '/api/parks' } }],

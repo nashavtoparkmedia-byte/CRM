@@ -30,7 +30,7 @@ export function evaluateFleetVerification(
     observation: FleetVerificationObservation,
     expectedParkId: string,
 ): FleetVerificationResult {
-    if (observation.status === null || observation.status < 200 || observation.status >= 400) {
+    if (observation.status === null || observation.status < 200 || observation.status >= 300) {
         return { ok: false, reason: 'Fleet verification returned a non-success HTTP status.' };
     }
 

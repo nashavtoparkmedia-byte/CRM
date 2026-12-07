@@ -50,11 +50,14 @@ export type BrowserAuthStatus =
  */
 export function toPublicVerificationError(error: unknown): string {
     const rawMessage = error instanceof Error ? error.message : '';
-    const message = rawMessage.replace(/^Fleet provider verification failed for configured park \([^)]*\): /u, '');
+    const message = rawMessage
+        .replace(/^Fleet provider verification failed for configured park \([^)]*\): /u, '')
+        .replace(/^Fleet provider verification failed: /u, '');
     if (/^Fleet session redirected to Yandex login\.$/u.test(message)) return message;
     if (/^Fleet session has no authenticated park access\.$/u.test(message)) return message;
     if (/^Fleet page has no positive authenticated UI marker\.$/u.test(message)) return message;
     if (/^Fleet verification returned a non-success HTTP status\.$/u.test(message)) return message;
+    if (/^Fleet verification returned a non-JSON provider response\.$/u.test(message)) return message;
     if (/^Fleet verification returned an invalid URL\.$/u.test(message)) return message;
     if (/^Fleet verification did not remain on fleet\.yandex\.ru\.$/u.test(message)) return message;
     if (/^Fleet verification did not receive proof from the allowlisted park-access endpoint\.$/u.test(message)) return message;

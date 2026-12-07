@@ -212,7 +212,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "e0a2f008864f0e189fd12db6d3a273c619cc2b27b747033ea0a6b5c9349549c0",
+        "source_sha256": "588ca661543d1fa0b1b5b8429b388617dba23909c79c260531609224a4aaf626",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
         "site_signatures": ["026b4ba8e2fe9867f19aac4e3b4d24aa09358e4cf0996ff9b92619c54612bd28"]
       },
@@ -231,7 +231,7 @@
       "approved": true,
       "source": {
         "path": "yandex-fleet-scraper/src/scripts/verify-session.ts",
-        "source_sha256": "e0a2f008864f0e189fd12db6d3a273c619cc2b27b747033ea0a6b5c9349549c0",
+        "source_sha256": "588ca661543d1fa0b1b5b8429b388617dba23909c79c260531609224a4aaf626",
         "entrypoint": "direct tsx invocation of the exact provider-admission script",
         "site_signatures": ["2a1dd70d339975d247e97659142bca24ff21ceb4f866b3f0062bc1cb113b6390"]
       },

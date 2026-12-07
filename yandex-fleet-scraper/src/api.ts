@@ -311,12 +311,20 @@ fastify.get('/admin/browser-auth/status', async (request, reply) => {
         });
         if (!account) return reply.code(404).send({ error: 'YFS account was not found.' });
         const transient = browserAuthSessions.get(accountId, operatorId.operatorId, operatorId.relayId);
+        // A later canonical verify:session can succeed after the relay session
+        // has already been cleaned up. Do not let its cached failure shadow an
+        // ACTIVE account with a newer provider verification timestamp.
+        const effectiveTransient = transient?.state === 'FAILED'
+            && account.state === 'ACTIVE'
+            && account.storageStateVerifiedAt
+            ? null
+            : transient;
         return {
             accountId: account.id,
             name: account.name,
-            state: transient?.state || account.state,
-            startedAt: transient?.startedAt || null,
-            error: transient?.error || null,
+            state: effectiveTransient?.state || account.state,
+            startedAt: effectiveTransient?.startedAt || null,
+            error: effectiveTransient?.error || null,
             storageStateUpdatedAt: account.storageStateUpdatedAt,
             storageStateVerifiedAt: account.storageStateVerifiedAt,
             verifiedParkIds: parseVerifiedParkIds(account.verifiedParkIds),

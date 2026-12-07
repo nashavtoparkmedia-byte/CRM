@@ -55,7 +55,7 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
         context = await browser.newContext({ storageState: storageState as any });
         const providerEndpointPath = '/api/fleet/ui/v1/user/parks';
         const page = await context.newPage();
-        const response = await page.request.get(`https://fleet.yandex.ru${providerEndpointPath}`, { timeout: 30000 });
+        const response = await page.request.get(`https://fleet.yandex.ru${providerEndpointPath}`, { maxRedirects: 0, timeout: 30000 });
         const finalUrl = response.url();
         let observedProviderPath: string | null = null;
         try {
@@ -64,6 +64,8 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
                 observedProviderPath = providerEndpointPath;
             }
         } catch { /* evaluator reports an invalid final URL */ }
+        const contentType = response.headers()['content-type']?.toLowerCase() ?? '';
+        if (!contentType.includes('application/json')) throw new Error('Fleet verification returned a non-JSON provider response.');
         const body = await response.text();
         let payload: unknown = null;
         try { payload = JSON.parse(body); } catch { /* evaluator reports malformed provider data */ }
@@ -79,7 +81,7 @@ export async function verifyFleetSession(accountId: string, parkIds = parseExpec
                 providerEndpointPath: observedProviderPath,
                 authenticatedUiMarker: false,
             }, parkId);
-            if (!result.ok) throw new Error(`Fleet provider verification failed for configured park (${result.reason})`);
+            if (!result.ok) throw new Error(`Fleet provider verification failed: ${result.reason}`);
         }
 
         const activated = await prisma.account.updateMany({
@@ -114,8 +116,11 @@ async function main(): Promise<void> {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     main()
-        .catch((error: unknown) => {
-            console.error(error instanceof Error ? error.message : 'Fleet provider verification failed.');
+        .catch(() => {
+            // Keep provider response details and configured park identifiers out
+            // of CLI logs; the authenticated CRM relay exposes only bounded
+            // diagnostics through toPublicVerificationError().
+            console.error('Fleet provider verification failed.');
             process.exitCode = 1;
         })
         .finally(() => prisma.$disconnect());
