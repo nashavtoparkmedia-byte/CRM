@@ -30,6 +30,8 @@ describe('browser-only Yandex auth relay input contract', () => {
     it('allows only login/MFA traffic and blocks operational Fleet documents and APIs', () => {
         expect(isLoginCeremonyUrl('https://fleet.yandex.ru/')).toBe(true);
         expect(isLoginCeremonyUrl('https://passport.yandex.ru/auth/')).toBe(true);
+        expect(isLoginCeremonyUrl('https://passport.yandex.ru/pwl-yandex/auth/add?origin=fleet-web')).toBe(true);
+        expect(isLoginCeremonyUrl('https://passport.yandex.ru/pwl-yandex/other')).toBe(false);
         expect(isAllowedLoginRequest('https://fleet.yandex.ru/login')).toBe(true);
         expect(isAllowedLoginRequest('http://passport.yandex.ru/auth/')).toBe(false);
         expect(isAllowedLoginRequest('https://yastatic.net/some/login-asset.js')).toBe(true);

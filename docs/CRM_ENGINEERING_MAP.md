@@ -53,6 +53,11 @@ system, public VNC/CDP port or Yandex credential source was introduced. The prov
 bootstrap request tuples (GET, default HTTPS origin, no query: `/api/fleet/ui/v1/parks/users/profile` and
 `/api/fleet/ui/v1/user/parks`) are explicitly allowlisted so the official Yandex ID page can render; the operational
 Fleet API remains blocked.
+Partial update 2026-12-07: the Yandex Fleet login button redirects to the
+`passport.yandex.ru/pwl-yandex/auth/add` ceremony URL (with provider query
+parameters). This route remains inside the relay's login ceremony; enrollment
+must not start on that navigation. The URL is allowlisted by the existing
+ceremony predicate while operational Fleet navigation remains blocked.
 
 # YOKO CRM — Engineering Map
 
