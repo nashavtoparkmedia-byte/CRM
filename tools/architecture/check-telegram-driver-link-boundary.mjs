@@ -41,6 +41,13 @@ const uniqueMatchStart = webhook.indexOf('async function uniqueUnlinkedDriverFor
 const uniqueMatch = webhook.slice(uniqueMatchStart, webhook.indexOf('async function handleChangeLimit', uniqueMatchStart))
 const botAuthorityStart = webhook.indexOf('async function resolveCurrentBotDriverAuthority')
 const botAuthority = webhook.slice(botAuthorityStart, webhook.indexOf('async function requireCurrentBotDriverAuthority', botAuthorityStart))
+const botAuthorityReturns = botAuthority.match(/return \{ driverId: input\.driverId, target:/g) || []
+const temporaryBotAuthority = botAuthority.includes('const temporary = readTemporaryReadOnlyContext(input.telegramId)')
+  && botAuthority.includes('effective.mapping.driverId !== input.driverId')
+  && botAuthority.indexOf('return { driverId: input.driverId, target:') < botAuthority.indexOf('const link = await prisma.driverTelegram.findUnique({')
+const durableBotAuthority = botAuthority.includes('const link = await prisma.driverTelegram.findUnique({')
+  && botAuthority.includes('link.driverId !== input.driverId')
+  && botAuthority.lastIndexOf('return { driverId: input.driverId, target:') > botAuthority.indexOf('link.driverId !== input.driverId')
 const telegramPhoneStart = webhook.indexOf('function telegramRussianPhone(')
 const telegramPhone = webhook.slice(telegramPhoneStart, webhook.indexOf('\n}\n', telegramPhoneStart) + 3)
 const cashProofStart = webhook.indexOf('async function proveCompensationTelegramPerson')
@@ -146,11 +153,14 @@ check(
     && botAuthority.includes('prisma.driverTelegram.findUnique({')
     && botAuthority.includes('where: { telegramId: input.telegramId }')
     && botAuthority.includes('link.driverId !== input.driverId')
-    // One success, and only after the link row was read and compared.
-    && (botAuthority.match(/return \{ driverId: input\.driverId, target:/g) || []).length === 1
-    && (botAuthority.match(/return\s*\{/g) || []).length === 1
+    // The normal path has one success after the link row is read and compared.
+    // A temporary read-only overlay adds one separately guarded in-memory
+    // success before that durable-link path; it never replaces the latter.
+    && botAuthorityReturns.length === (temporaryBotAuthority ? 2 : 1)
+    && (temporaryBotAuthority || !botAuthority.includes('const temporary ='))
+    && (durableBotAuthority || !temporaryBotAuthority)
     && botAuthority.indexOf('prisma.driverTelegram.findUnique({') < botAuthority.indexOf('link.driverId !== input.driverId')
-    && botAuthority.indexOf('link.driverId !== input.driverId') < botAuthority.indexOf('return { driverId: input.driverId, target:')
+    && botAuthority.indexOf('link.driverId !== input.driverId') < botAuthority.lastIndexOf('return { driverId: input.driverId, target:')
     && !botAuthority.includes('prepareDriverTelegramConversationAuthorityV1')
     && (webhook.match(/prepareDriverTelegramConversationAuthorityV1\(/g) || []).length === 1
     && cashProofStart >= 0
