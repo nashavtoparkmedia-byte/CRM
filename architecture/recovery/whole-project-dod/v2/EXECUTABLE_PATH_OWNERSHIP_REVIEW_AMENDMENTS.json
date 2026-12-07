@@ -5695,6 +5695,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-car-lookup-provider-boundary-rebind-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_BOT_FUNCTIONAL_RECOVERY",
+      "reason": "The bounded Telegram car-display repair changes only the already reviewed bot webhook consumer bytes: an exact driver-profile/car match is retained, and the existing park-scoped catalogue contract is used only when a successful provider response ignores the requested profile filter. Provider failures remain fail-closed. Ownership, lifecycle, credential authority, public contracts, and mutation semantics remain unchanged; this amendment records only the exact reviewed source-byte rebind.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior reviewed Telegram provider-consumer fingerprint chain without changing its historical ownership or security decisions."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77a570346827e8d7b0af4a076c79deac1e39bd22b9b22beeaf13707ec8bbdcaf",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77a570346827e8d7b0af4a076c79deac1e39bd22b9b22beeaf13707ec8bbdcaf",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "6dc8ec9d3d78559256d287da8e06a0d8852028bb7c00703ca95ae49ccd1a01fb",
+          "current_source_sha256": "a970c42df47fa2bdb66fc13133ed87251863e3dc5c193b4423de76ae0f7143d9",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The candidate preserves exact driver_profile.id and car.id checks, adds only the existing park-scoped car catalogue fallback for a successful mismatched provider row, and fails closed on provider errors. No ownership, lifecycle, credential, contract, or mutation authority changed; only the exact reviewed source fingerprint moved."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
