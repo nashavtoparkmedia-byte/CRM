@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { prisma } from '@/lib/prisma'
 import { getYandexConnectionCredentialsV1, listYandexConnectionMetadataV1 } from '@/modules/fleet-operations/public/v1/yandex-connection-capability'
 import { PATCH_DRIVER_TELEGRAM_LINK_COMMAND_V1, RECORD_BOT_USER_PROFILE_COMMAND_V1, RECORD_PENDING_BOT_LINK_REQUEST_COMMAND_V1, UPSERT_DRIVER_TELEGRAM_LINK_COMMAND_V1 } from '@/contracts/telegram-channel/v1'
@@ -34,6 +35,63 @@ import {
     recordDriverActionV1,
 } from '@/modules/fleet-operations/public/v1'
 
+type TemporaryReadOnlyContext = {
+    version: 1
+    ownerTelegramId: string
+    originalDriverId: string
+    targetDriverId: string
+    targetProfileId: string
+    targetParkId: string
+    targetPersonKey: string
+    readOnly: true
+    allowedActions: readonly ['CURRENT_ORDER', 'PRICE']
+}
+
+const temporaryContextParks = new Map<string, string>()
+const temporaryContextPath = () => process.env.TELEGRAM_READONLY_TEST_CONTEXT_PATH || '/run/yoko/telegram-readonly-test-context.json'
+
+function readTemporaryReadOnlyContext(telegramId: string | bigint): TemporaryReadOnlyContext | null {
+    const requested = String(telegramId)
+    try {
+        const row = JSON.parse(readFileSync(temporaryContextPath(), 'utf8')) as Record<string, unknown>
+        const targetPersonKey = typeof row.targetPersonKey === 'string' ? row.targetPersonKey : ''
+        const actions = row.allowedActions
+        if (row.version !== 1
+            || row.ownerTelegramId !== requested
+            || typeof row.ownerTelegramId !== 'string'
+            || !/^\d+$/.test(row.ownerTelegramId)
+            || typeof row.originalDriverId !== 'string' || !row.originalDriverId
+            || typeof row.targetDriverId !== 'string' || !row.targetDriverId
+            || typeof row.targetProfileId !== 'string' || !row.targetProfileId
+            || typeof row.targetParkId !== 'string' || !row.targetParkId
+            || !/^vu:[^:\s]+$/u.test(targetPersonKey)
+            || row.readOnly !== true
+            || !Array.isArray(actions)
+            || actions.length !== 2
+            || actions[0] !== 'CURRENT_ORDER'
+            || actions[1] !== 'PRICE') {
+            temporaryContextParks.delete(requested)
+            return null
+        }
+        return row as unknown as TemporaryReadOnlyContext
+    } catch {
+        temporaryContextParks.delete(requested)
+        return null
+    }
+}
+
+function temporaryContextPark(telegramId: string | bigint, fallback: string): string {
+    return temporaryContextParks.get(String(telegramId)) || fallback
+}
+
+function selectTemporaryContextPark(telegramId: string | bigint, parkId: string): void {
+    temporaryContextParks.set(String(telegramId), parkId)
+}
+
+function clearTemporaryContextPark(telegramId: string | bigint): void {
+    temporaryContextParks.delete(String(telegramId))
+}
+
 function isAcceptableBotCrmSecret(value: unknown): value is string {
     if (typeof value !== 'string') return false
     const secret = value.trim()
@@ -63,6 +121,21 @@ export async function POST(request: Request) {
 
         const body = await request.json()
         const { action, payload } = body
+
+        const temporaryBlockedActions = new Set([
+            'sync_user', 'check_link', 'search_car_by_plate', 'change_limit', 'update_driver_car',
+            'complete_order', 'cancel_order',
+            'compensation_section', 'compensation_submit', 'compensation_order_check', 'compensation_refresh',
+            'referral_issue', 'referral_status', 'referral_capture',
+        ])
+        const temporaryTelegramId = payload && typeof payload === 'object' && !Array.isArray(payload)
+            ? (payload as Record<string, unknown>).telegramId
+            : null
+        if (temporaryBlockedActions.has(action)
+            && (typeof temporaryTelegramId === 'string' || typeof temporaryTelegramId === 'number' || typeof temporaryTelegramId === 'bigint')
+            && readTemporaryReadOnlyContext(String(temporaryTelegramId))) {
+            return NextResponse.json({ error: 'TEMPORARY_TEST_CONTEXT_READ_ONLY' }, { status: 403 })
+        }
 
         switch (action) {
             case 'sync_user':
@@ -240,6 +313,14 @@ async function resolveCurrentBotDriverAuthority(
         if (connectionId !== canonicalTelegramBotConnectionIdV1()) {
             throw new Error('TELEGRAM_BOT_CONNECTION_MISMATCH')
         }
+        const temporary = readTemporaryReadOnlyContext(input.telegramId)
+        if (temporary) {
+            const effective = await resolveBotMappingForTelegram(input.telegramId)
+            if (!effective.context || !effective.mapping || effective.mapping.driverId !== input.driverId) {
+                throw new Error('TEMPORARY_TEST_CONTEXT_INVALID')
+            }
+            return { driverId: input.driverId, target: input.telegramId.toString() }
+        }
         // LINK proof: the Telegram → Driver link a manager made, or the bot made
         // from the driver's own verified number, is the authority, as it was
         // before Contacts existed. It is read again on every call, so an unlink
@@ -343,9 +424,9 @@ async function handleCheckLink(payload: any) {
     }
 
     const telegramIdBigInt = BigInt(telegramId)
-    const mapping = await prisma.driverTelegram.findFirst({
-        where: { telegramId: telegramIdBigInt }
-    })
+    const resolved = await resolveBotMappingForTelegram(telegramIdBigInt)
+    const mapping = resolved.mapping
+    const temporaryContext = resolved.context
 
     if (!mapping || !mapping.driverId) {
         return NextResponse.json({ linked: false })
@@ -401,7 +482,7 @@ async function handleCheckLink(payload: any) {
         driver = acting.driver
         // Only a link row with a recorded park caches its car: the cache then
         // always belongs to that one park.
-        const cacheable = ownPark && !!driver?.externalParkId?.trim()
+        const cacheable = !temporaryContext && ownPark && !!driver?.externalParkId?.trim()
 
         const target = driverYandexTarget(driver, mapping.activeParkId)
         if (driver?.fullName) driverName = driver.fullName
@@ -546,6 +627,61 @@ type BotDriverRow = {
     contactId: string | null
     personResolutionStatus: string | null
     dismissedAt: Date | null
+}
+
+type BotMappingRow = {
+    id: string
+    driverId: string
+    telegramId: bigint
+    username: string | null
+    activeParkId: string | null
+    carId: string | null
+    carLabel: string | null
+    phoneVerified: boolean
+}
+
+/**
+ * Read the durable Owner link and, when the operator has installed the
+ * host-managed test context, overlay only the acting Driver/park in memory.
+ * The durable row is never written and remains the authority anchor.
+ */
+async function resolveBotMappingForTelegram(telegramId: bigint): Promise<{
+    mapping: BotMappingRow | null
+    context: TemporaryReadOnlyContext | null
+}> {
+    const durable = await prisma.driverTelegram.findFirst({ where: { telegramId } }) as BotMappingRow | null
+    const context = readTemporaryReadOnlyContext(telegramId)
+    if (!context) return { mapping: durable, context: null }
+    if (!durable || durable.driverId !== context.originalDriverId) {
+        clearTemporaryContextPark(telegramId)
+        return { mapping: null, context: null }
+    }
+    const target = await prisma.driver.findUnique({ where: { id: context.targetDriverId }, select: BOT_DRIVER_SELECT })
+    if (!target
+        || target.externalDriverProfileId !== context.targetProfileId
+        || target.externalParkId !== context.targetParkId
+        || target.externalPersonKey !== context.targetPersonKey
+        || !crossParkResolutionProven(target.personResolutionStatus)
+        || target.dismissedAt !== null) {
+        clearTemporaryContextPark(telegramId)
+        return { mapping: null, context: null }
+    }
+    return {
+        context,
+        mapping: {
+            ...durable,
+            driverId: target.id,
+            activeParkId: temporaryContextPark(telegramId, context.targetParkId),
+            carId: null,
+            carLabel: null,
+        },
+    }
+}
+
+function temporaryReadOnlyRefusal(context: TemporaryReadOnlyContext | null): NextResponse | null {
+    return context
+        ? NextResponse.json({ error: 'TEMPORARY_TEST_CONTEXT_READ_ONLY' }, { status: 403 })
+        : null
 }
 
 /**
@@ -1887,15 +2023,18 @@ async function handleDriverAction(payload: any, kind: DriverActionKind) {
     // 1. Resolve telegram → driver → Yandex profile id
     const deadline = providerDeadline()
     const telegramIdBigInt = BigInt(telegramId)
-    const mapping = await prisma.driverTelegram.findFirst({
-        where: { telegramId: telegramIdBigInt }
-    })
+    const resolved = await resolveBotMappingForTelegram(telegramIdBigInt)
+    const mapping = resolved.mapping
+    const temporaryContext = resolved.context
     if (!mapping?.driverId) {
         return NextResponse.json({
             ok: false,
             error: 'NOT_LINKED',
             message: 'Профиль не привязан. Нажмите «Мой автомобиль» и поделитесь номером.',
         })
+    }
+    if (temporaryContext && kind !== 'GET_PRICE') {
+        return temporaryReadOnlyRefusal(temporaryContext)!
     }
     const authorityFailure = await requireCurrentBotDriverAuthority(payload, {
         driverId: mapping.driverId,
@@ -2118,7 +2257,9 @@ async function handleSetActivePark(payload: any) {
     if (!telegramId || !parkId) return NextResponse.json({ error: 'Missing params' }, { status: 400 })
 
     const telegramIdBigInt = BigInt(telegramId)
-    const mapping = await prisma.driverTelegram.findFirst({ where: { telegramId: telegramIdBigInt } })
+    const resolved = await resolveBotMappingForTelegram(telegramIdBigInt)
+    const mapping = resolved.mapping
+    const temporaryContext = resolved.context
     if (!mapping) return NextResponse.json({ error: 'NOT_LINKED' }, { status: 404 })
     const authorityFailure = await requireCurrentBotDriverAuthority(payload, {
         driverId: mapping.driverId,
@@ -2167,6 +2308,10 @@ async function handleSetActivePark(payload: any) {
         telegramId: telegramIdBigInt,
     })
     if (mutationAuthorityFailure) return mutationAuthorityFailure
+    if (temporaryContext) {
+        selectTemporaryContextPark(telegramIdBigInt, parkId)
+        return NextResponse.json({ success: true, parkName: park.name || parkId, temporary: true })
+    }
     await patchDriverTelegramLinkV1({ contract: PATCH_DRIVER_TELEGRAM_LINK_COMMAND_V1, mappingId: mapping.id, patch: { activeParkId: parkId, carLabel: null, carId: null } })
     return NextResponse.json({ success: true, parkName: park.name || parkId })
 }
@@ -2222,7 +2367,7 @@ async function yandexParkMembership(
 async function handleGetParkInfo(payload: any) {
     const { telegramId } = payload
     if (!telegramId) return NextResponse.json({ error: 'Missing telegramId' }, { status: 400 })
-    const mapping = await prisma.driverTelegram.findFirst({ where: { telegramId: BigInt(telegramId) } })
+    const mapping = (await resolveBotMappingForTelegram(BigInt(telegramId))).mapping
     if (!mapping) return NextResponse.json({ linked: false })
     let parkName: string | null = null
     if (mapping.activeParkId) {
@@ -2238,11 +2383,23 @@ async function handlePollDriverAction(payload: any) {
         return NextResponse.json({ ok: false, error: 'Missing taskId or telegramId' }, { status: 400 })
     }
     const telegramIdBigInt = BigInt(telegramId)
-    const mapping = await prisma.driverTelegram.findFirst({
-        where: { telegramId: telegramIdBigInt },
-    })
+    const resolved = await resolveBotMappingForTelegram(telegramIdBigInt)
+    const mapping = resolved.mapping
+    const temporaryContext = resolved.context
     if (!mapping?.driverId) {
         return NextResponse.json({ ok: false, error: 'NOT_LINKED' }, { status: 404 })
+    }
+    if (temporaryContext) {
+        const ownedAction = await prisma.driverAction.findFirst({
+            where: {
+                scraperTaskId: String(taskId),
+                driverId: mapping.driverId,
+                kind: 'GET_PRICE',
+                requestedBy: telegramIdBigInt.toString(),
+            },
+            select: { id: true },
+        })
+        if (!ownedAction) return temporaryReadOnlyRefusal(temporaryContext)!
     }
     const authorityFailure = await requireCurrentBotDriverAuthority(payload, {
         driverId: mapping.driverId,
