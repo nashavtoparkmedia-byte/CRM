@@ -17,7 +17,19 @@ check('handler is implementation neutral', !/(prisma|next\/|@\/lib|@\/app|telegr
 check('writes isolated in Fleet adapter', (adapter.match(/prisma\.driverAction\.(?:create|updateMany)/g) || []).length === 2 && !/prisma\.driverAction\.(?:create|updateMany)/.test(consumer), 'foreign DriverAction write remains')
 check('dispatcher retains three action kinds', consumer.includes("handleDriverAction(payload, 'GET_PRICE')") && consumer.includes("handleDriverAction(payload, 'COMPLETE_ORDER')") && consumer.includes("handleDriverAction(payload, 'CANCEL_ORDER')"), 'dispatcher drift')
 check('missing telegram guard retained', consumer.includes("if (!telegramId)") && consumer.includes("error: 'Missing telegramId'"), 'telegram guard drift')
-check('driver resolution retained', consumer.indexOf('prisma.driverTelegram.findFirst') < consumer.indexOf('prisma.driver.findUnique') && consumer.includes('where: { yandexDriverId: mapping.driverId }'), 'driver resolution drift')
+// The temporary read-only context resolves the durable Telegram anchor first,
+// then validates the explicitly selected Fleet profile. Keep the legacy
+// resolution assertion for the normal path, but accept the bounded overlay
+// only when both anchors are still present and the overlay is fail-closed.
+const legacyDriverResolution = consumer.indexOf('prisma.driverTelegram.findFirst') < consumer.indexOf('prisma.driver.findUnique')
+    && consumer.includes('where: { yandexDriverId: mapping.driverId }')
+const temporaryDriverResolution = consumer.includes('async function resolveBotMappingForTelegram(')
+    && consumer.includes('const durable = await prisma.driverTelegram.findFirst({ where: { telegramId } })')
+    && consumer.includes('const target = await prisma.driver.findUnique({ where: { id: context.targetDriverId }, select: BOT_DRIVER_SELECT })')
+    && consumer.includes('durable.driverId !== context.originalDriverId')
+    && consumer.includes('target.externalDriverProfileId !== context.targetProfileId')
+    && consumer.includes('!crossParkResolutionProven(target.personResolutionStatus)')
+check('driver resolution retained', legacyDriverResolution || temporaryDriverResolution, 'driver resolution drift')
 check('missing Yandex id best effort retained', consumer.includes("status: 'ESCALATED_TO_MANAGER'") && consumer.includes("errorMessage: 'driver has no yandexDriverId'") && consumer.indexOf('recordDriverActionV1({') < consumer.indexOf("error: 'NO_YANDEX_ID'"), 'escalation drift')
 check('profile swap precedes scraper call', consumer.indexOf('profile swap detected') < consumer.indexOf('fetch(`${SCRAPER_URL}/api/driver-actions`'), 'swap guard order drift')
 check('scraper request mapping retained', ['kind,', 'driverYandexId: effectiveYandexId', 'parkId: target.parkId', "reason: reason || (kind === 'CANCEL_ORDER' ? 'Отменено водителем' : null)"].every(value => consumer.includes(value)), 'scraper mapping drift')

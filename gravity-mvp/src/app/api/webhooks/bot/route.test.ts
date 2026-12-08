@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -490,6 +490,75 @@ describe('generic messaging ingress provider boundary', () => {
         expect(genericIngress).not.toContain('listYandexConnectionCredentialsV1')
         expect(genericIngress).not.toContain('searchYandexParksByPhonesV1')
         expect(genericIngress).not.toContain('fleet-api.taxi.yandex.net')
+    })
+})
+
+describe('temporary owner read-only driver context', () => {
+    const contextPath = '/tmp/yoko-telegram-readonly-context.test.json'
+    const context = {
+        version: 1,
+        ownerTelegramId: '123456',
+        originalDriverId: 'driver-1',
+        targetDriverId: 'target-driver-1',
+        targetProfileId: 'b'.repeat(32),
+        targetParkId: 'park-1',
+        targetPersonKey: 'vu:9932029285',
+        readOnly: true,
+        allowedActions: ['CURRENT_ORDER', 'PRICE'],
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        process.env.BOT_CRM_SECRET = TEST_BOT_CRM_SECRET
+        process.env.TELEGRAM_READONLY_TEST_CONTEXT_PATH = contextPath
+        writeFileSync(contextPath, JSON.stringify(context), { mode: 0o600 })
+        mocks.findDriverTelegramFirst.mockResolvedValue({
+            id: 'mapping-1', driverId: 'driver-1', telegramId: 123456n, activeParkId: 'park-1',
+        })
+        mocks.findDriverTelegram.mockResolvedValue({ driverId: 'driver-1' })
+        mocks.findDriver.mockResolvedValue({
+            id: 'target-driver-1', externalDriverProfileId: 'b'.repeat(32), externalParkId: 'park-1',
+            externalPersonKey: 'vu:9932029285', personResolutionStatus: 'vu_clustered', dismissedAt: null,
+            phone: '+79121704360', contactId: null,
+        })
+        mocks.canonicalBotConnection.mockReturnValue(BOT_CONNECTION)
+        mocks.getYandexConnectionCredentials.mockResolvedValue({ parkId: 'park-1', name: 'Yoko' })
+        mocks.providerFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
+    })
+
+    afterEach(() => {
+        delete process.env.TELEGRAM_READONLY_TEST_CONTEXT_PATH
+        try { unlinkSync(contextPath) } catch { /* already removed */ }
+    })
+
+    test('blocks mutation actions before they reach CRM capabilities', async () => {
+        for (const action of ['sync_user', 'check_link', 'update_driver_car', 'complete_order', 'cancel_order', 'compensation_submit']) {
+            const response = await POST(actionRequest(action, { telegramId: '123456' }))
+            expect(response.status).toBe(403)
+            await expect(response.json()).resolves.toEqual({ error: 'TEMPORARY_TEST_CONTEXT_READ_ONLY' })
+        }
+        expect(mocks.patchDriverTelegramLink).not.toHaveBeenCalled()
+        expect(mocks.providerFetch).not.toHaveBeenCalled()
+        expect(mocks.compensationPilotSubmit).not.toHaveBeenCalled()
+    })
+
+    test('overlays the selected driver for read-only park info without changing durable link', async () => {
+        const response = await POST(actionRequest('get_park_info', {
+            telegramId: '123456', providerAccountId: '8447212640', connectionId: BOT_CONNECTION,
+        }))
+        expect(response.status).toBe(200)
+        await expect(response.json()).resolves.toEqual({ linked: true, activeParkId: 'park-1', parkName: 'Yoko' })
+        expect(mocks.patchDriverTelegramLink).not.toHaveBeenCalled()
+    })
+
+    test('rejects a context whose target is not a proven VU profile', async () => {
+        mocks.findDriver.mockResolvedValueOnce({
+            id: 'target-driver-1', externalDriverProfileId: 'b'.repeat(32), externalParkId: 'park-1',
+            externalPersonKey: 'vu:9932029285', personResolutionStatus: 'pending', dismissedAt: null,
+        })
+        const response = await POST(actionRequest('get_park_info', { telegramId: '123456' }))
+        expect(response.status).toBe(200)
+        await expect(response.json()).resolves.toEqual({ linked: false })
     })
 })
 

@@ -5739,6 +5739,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-temporary-readonly-context-rebind-20261207",
+      "reviewed_at": "2026-12-07T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_TEMPORARY_READONLY_BATMANOV_TEST_CONTEXT",
+      "reason": "The bounded Telegram test-context repair overlays one explicitly host-managed, owner-bound Fleet Driver profile in memory while retaining the durable Telegram link as its authority anchor. It allows only the existing read-only current-order/price flow, blocks mutation and compensation/referral actions, preserves fail-closed VU/profile checks, and changes no ownership, lifecycle, credential, provider, public-contract or persistent-data semantics; this amendment records only the exact reviewed source-byte rebind.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior reviewed Telegram provider-consumer fingerprint chain without changing its historical ownership or security decisions."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77a570346827e8d7b0af4a076c79deac1e39bd22b9b22beeaf13707ec8bbdcaf",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77a570346827e8d7b0af4a076c79deac1e39bd22b9b22beeaf13707ec8bbdcaf",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "a970c42df47fa2bdb66fc13133ed87251863e3dc5c193b4423de76ae0f7143d9",
+          "current_source_sha256": "af5ceb4de1e0ba29b26e7f248253f412577cd3172e93e062625dc4f3982a538a",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The owner-bound temporary overlay is read from a root-managed process-local file, revalidates the durable Telegram anchor and exact reviewed VU/profile row, keeps park selection in memory, and refuses every mutation surface; only the exact reviewed consumer fingerprint moves."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
