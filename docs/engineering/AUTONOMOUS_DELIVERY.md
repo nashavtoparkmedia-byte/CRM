@@ -26,11 +26,29 @@ Develop through repository reconnaissance, implementation, proportional local
 verification, independent read-only review, repair, retest, commit, and push.
 Record the exact pushed remote HEAD.
 
-`PUSHED_WAITING_CI` is the concrete waiting-CI handoff. At that boundary, active
-model execution stops. Codex must not spend an active turn polling hosted CI.
-An external mechanism may later resume Codex with the expected HEAD and a
-bounded failure digest; external execution state is never authoritative over the
-repository.
+`PUSHED_WAITING_CI` is a concrete handoff state, not completion of the goal.
+At that boundary Codex must:
+
+1. record the repository, branch, exact HEAD, base SHA, PR URL/number when
+   known, CI run URL/id when known, and the last observed status;
+2. continue independent work that does not depend on hosted CI (for example
+   local verification, impact analysis, deployment preparation or rollback
+   documentation), without changing the pushed candidate implicitly;
+3. yield for an external resume when hosted CI is the only remaining action.
+
+Hosted-CI observation is deliberately bounded: no more than three checks in a
+resumed turn, at least 60 seconds apart, and no more than 15 minutes of wall
+clock time. If the run remains queued or in progress, emit a new handoff with
+the exact HEAD, status, timestamp and next check, then yield. Do not restart a
+run solely because observation timed out and do not create a polling daemon,
+webhook service or second orchestrator.
+
+On every resume, verify that the repository, branch and exact HEAD still match
+the handoff before using a CI result. Only a terminal result for that exact
+HEAD is authoritative. A terminal failure returns to
+`FIND → CLASSIFY → FIX → VERIFY`; a terminal success permits the next
+repository gate. The handoff never grants merge, deployment, provider, billing,
+secret or foreign-PR authority.
 
 Do not claim a stage complete until every gate required by that stage is proven.
 Human approval remains legitimate for business or architecture decisions,
