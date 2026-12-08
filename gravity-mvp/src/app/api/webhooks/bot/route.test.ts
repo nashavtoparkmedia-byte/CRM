@@ -560,6 +560,37 @@ describe('temporary owner read-only driver context', () => {
         expect(response.status).toBe(200)
         await expect(response.json()).resolves.toEqual({ linked: false })
     })
+
+    test('accepts an exact Owner read-only target with Fleet-observed VU proof', async () => {
+        mocks.findDriver.mockResolvedValueOnce({
+            id: 'target-driver-1', externalDriverProfileId: 'b'.repeat(32), externalParkId: 'park-1',
+            externalPersonKey: 'vu:9932029285', personResolutionStatus: 'vu_observed', dismissedAt: null,
+        })
+        const response = await POST(actionRequest('get_park_info', { telegramId: '123456' }))
+        expect(response.status).toBe(200)
+        await expect(response.json()).resolves.toEqual({ linked: true, activeParkId: 'park-1', parkName: 'Yoko' })
+        expect(mocks.patchDriverTelegramLink).not.toHaveBeenCalled()
+    })
+
+    test('fails closed for a dismissed Fleet-observed target', async () => {
+        mocks.findDriver.mockResolvedValueOnce({
+            id: 'target-driver-1', externalDriverProfileId: 'b'.repeat(32), externalParkId: 'park-1',
+            externalPersonKey: 'vu:9932029285', personResolutionStatus: 'vu_observed', dismissedAt: new Date(),
+        })
+        const response = await POST(actionRequest('get_park_info', { telegramId: '123456' }))
+        expect(response.status).toBe(200)
+        await expect(response.json()).resolves.toEqual({ linked: false })
+    })
+
+    test('fails closed when the Fleet-observed target profile does not match the pinned context', async () => {
+        mocks.findDriver.mockResolvedValueOnce({
+            id: 'target-driver-1', externalDriverProfileId: 'c'.repeat(32), externalParkId: 'park-1',
+            externalPersonKey: 'vu:9932029285', personResolutionStatus: 'vu_observed', dismissedAt: null,
+        })
+        const response = await POST(actionRequest('get_park_info', { telegramId: '123456' }))
+        expect(response.status).toBe(200)
+        await expect(response.json()).resolves.toEqual({ linked: false })
+    })
 })
 
 describe('driver-bot current Telegram authority', () => {

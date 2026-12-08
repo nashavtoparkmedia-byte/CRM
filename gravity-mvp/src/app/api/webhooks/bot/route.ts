@@ -661,7 +661,7 @@ async function resolveBotMappingForTelegram(telegramId: bigint): Promise<{
         || target.externalDriverProfileId !== context.targetProfileId
         || target.externalParkId !== context.targetParkId
         || target.externalPersonKey !== context.targetPersonKey
-        || !crossParkResolutionProven(target.personResolutionStatus)
+        || !temporaryReadOnlyContextResolutionProven(target.personResolutionStatus)
         || target.dismissedAt !== null) {
         clearTemporaryContextPark(telegramId)
         return { mapping: null, context: null }
@@ -697,6 +697,16 @@ const YANDEX_PROFILE_ID = /^[a-f0-9]{24,}$/
 /** Fleet must have either operator confirmation or a unique normalized-VU cluster. */
 function crossParkResolutionProven(status: string | null): boolean {
     return status === 'operator_confirmed' || status === 'vu_clustered'
+}
+
+/**
+ * A host-authorized temporary Owner context may use a Fleet-observed profile
+ * when its exact profile, normalized VU and selected park are all pinned in
+ * the context file. Ordinary registration and cross-park actions retain the
+ * stricter proven-resolution contract above.
+ */
+function temporaryReadOnlyContextResolutionProven(status: string | null): boolean {
+    return crossParkResolutionProven(status) || status === 'vu_observed'
 }
 
 /** What an action acting in another park of the same person was authorized with. */

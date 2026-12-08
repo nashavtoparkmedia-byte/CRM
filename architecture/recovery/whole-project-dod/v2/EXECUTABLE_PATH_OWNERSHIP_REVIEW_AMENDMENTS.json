@@ -5783,6 +5783,50 @@
         "governed_exclusion_changes": 0,
         "rationale_changes": 0
       }
+    },
+    {
+      "amendment_id": "telegram-temporary-readonly-context-vu-observed-rebind-20261208",
+      "reviewed_at": "2026-12-08T00:00:00Z",
+      "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+      "role": "PRIMARY_EXECUTOR_REVIEW",
+      "authorization": "OWNER_TELEGRAM_TEMPORARY_READONLY_ALEKSEENKO_TEST_CONTEXT",
+      "reason": "The bounded Owner-only read-only context admits a Fleet-observed profile only when the host-pinned Driver ID, Fleet profile ID, park ID and normalized VU all match exactly. It preserves the durable Telegram authority anchor, rejects dismissed or mismatched rows, and retains the existing CURRENT_ORDER and PRICE allowlist with every mutation refused; no Driver or Contact write, reconciliation, ownership, lifecycle, credential, provider, public-contract or persistent-data semantics change, so this records only the exact reviewed source-byte rebind.",
+      "predecessor_review": {
+        "reviewed_by": "YOKO_TELEGRAM_RESTORE_PRIMARY_EXECUTOR",
+        "role": "PRIMARY_EXECUTOR_REVIEW",
+        "immutable": true,
+        "note": "Extends the prior temporary read-only context fingerprint chain without rewriting its historical review or security decisions."
+      },
+      "predecessor": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77a570346827e8d7b0af4a076c79deac1e39bd22b9b22beeaf13707ec8bbdcaf",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "current": {
+        "tracked_executable_surfaces": 2914,
+        "tracked_inventory_sha256": "77a570346827e8d7b0af4a076c79deac1e39bd22b9b22beeaf13707ec8bbdcaf",
+        "coverage_sha256": "0bc794dc014c15c654570778b57fff76778bd01ce3cf855f2ac56d380d952a75"
+      },
+      "source_hash_rebinds": [
+        {
+          "path": "gravity-mvp/src/app/api/webhooks/bot/route.ts",
+          "previous_source_sha256": "af5ceb4de1e0ba29b26e7f248253f412577cd3172e93e062625dc4f3982a538a",
+          "current_source_sha256": "d23c97d627c9e93782b830f9a155f213be10852e243783d7b1782ce231a77dcd",
+          "review_decision": "APPROVED_MECHANICAL_SOURCE_HASH_REBIND",
+          "review_rationale": "The exact diff adds only the temporary-read-only resolution predicate and its focused fail-closed tests: vu_observed is accepted solely for a pinned Owner context, while ordinary cross-park resolution and all mutation gates remain unchanged."
+        }
+      ],
+      "unassigned_tracked_surfaces": [],
+      "invariants": {
+        "assignments_added": 0,
+        "assignments_removed": 0,
+        "assignments_semantically_changed": 0,
+        "exact_inventory_transitions_changed": 0,
+        "lifecycle_changes": 0,
+        "functional_owner_changes": 0,
+        "governed_exclusion_changes": 0,
+        "rationale_changes": 0
+      }
     }
   ]
 }
